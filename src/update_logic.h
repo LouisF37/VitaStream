@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * What GitHub says of the versions of VitaMoon: the one to offer, its file, its
+ * What GitHub says of the versions of VitaStream: the one to offer, its file, its
  * sum, what it brings. No Vita code: tools/tests/test_update.c.
  */
 #pragma once
@@ -176,13 +176,13 @@ static inline bool json_text(const char *p, char *out, size_t n) {
 
 /* ---------------- the version to offer ---------------- */
 
-/* The sentences of a page meant for the app: "<!-- vitamoon:fr ... -->" in the
+/* The sentences of a page meant for the app: "<!-- vitastream:fr ... -->" in the
  * user's language, else in English, else what the page says it brought. */
 static inline void update_notes(const char *page, const char *lang, char *out, size_t n) {
   const char *start = NULL, *end = NULL;
   char mark[24];
   for (int i = 0; i < 2 && !start; i++) {
-    snprintf(mark, sizeof(mark), "<!-- vitamoon:%.2s ", i ? "en" : lang);
+    snprintf(mark, sizeof(mark), "<!-- vitastream:%.2s ", i ? "en" : lang);
     if ((start = strstr(page, mark)) != NULL) {
       start += strlen(mark);
       end = strstr(start, " -->");

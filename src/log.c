@@ -180,8 +180,8 @@ static void file_local_time(const SceDateTime *utc, SceDateTime *local) {
     sceRtcSetTick(local, &local_tick);
 }
 
-/* Up to 1.0.0-beta.11 the log was vitamoon.log in the data folder, the four
- * runs before it vitamoon.1.log .. vitamoon.4.log: they go into logs/, named
+/* Up to 1.0.0-beta.11 the log was vitastream.log in the data folder, the four
+ * runs before it vitastream.1.log .. vitastream.4.log: they go into logs/, named
  * after their last change. Once: afterwards there are none left. */
 static void move_old_logs(const char *dir, const char *logs) {
   static const char *const old[] = {APP_DATA_DIR ".log", APP_DATA_DIR ".1.log", APP_DATA_DIR ".2.log",
@@ -239,7 +239,7 @@ void log_init(const char *dir) {
   if (sceKernelCreateLwMutex(&s_lock, "log", 0, 0, NULL) < 0 ||
       sceKernelCreateLwMutex(&s_file_lock, "log_file", 0, 0, NULL) < 0)
     return;
-  /* <data>/logs/vitamoon-<start>.log, one per run (log_files.h) */
+  /* <data>/logs/vitastream-<start>.log, one per run (log_files.h) */
   char name[64];
   snprintf(s_dir, sizeof(s_dir), "%s", dir);
   snprintf(s_logs, sizeof(s_logs), "%.180s" LOG_FOLDER, dir);

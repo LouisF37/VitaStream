@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * Settings: five tabs of rows on the left, what the selected one is about on
+ * Settings: tabs of rows on the left (the one of the PS5 is ps5_settings.c), what the selected one is about on
  * the right. X switches, or opens the list of the values, each with what it
  * does and the one the tests recommend. Everything applies as soon as it is
  * chosen, and is saved then.
@@ -21,6 +21,8 @@
 #include "say.h"
 #include "shell.h"
 #include "sound.h"
+#include "ps5_ui.h"
+#include "waves.h"
 #include "../config.h"
 #include "../i18n.h"
 #include "../input/keyboardkeys.h"
@@ -41,8 +43,9 @@
 
 /* ---------------- the rows ---------------- */
 
-enum { TAB_GENERAL, TAB_PICTURE, TAB_CONTROLS, TAB_LOOK, TAB_ADVANCED, TAB_COUNT };
-static const char *const k_tabs[TAB_COUNT] = {N_("General"), N_("Picture"), N_("Controls"), N_("Look"), N_("Advanced")};
+enum { TAB_GENERAL, TAB_PC, TAB_CONTROLS, TAB_PS5, TAB_LOOK, TAB_ADVANCED, TAB_COUNT };
+static const char *const k_tabs[TAB_COUNT] = {N_("General"), "PC", N_("PC controls"), "PS5", N_("Look"),
+                                              N_("Advanced")};
 
 typedef enum { ROW_SWITCH, ROW_LIST, ROW_PAGE } row_kind;
 
@@ -50,7 +53,7 @@ enum {
   S_CONNECTION, S_LANGUAGE, S_STATS, S_WARNING, S_RECONNECT,
   S_DISPLAY, S_RESOLUTION, S_FPS, S_BITRATE, S_ON_LOSS, S_FILL,
   S_CONTROLLER, S_TOUCH, S_REAR, S_CORNERS, S_MOTION, S_KEYBOARD,
-  S_THEME, S_TEXT, S_TWINKLE, S_SKY, S_SKY_WAY, S_FADES, S_SOUNDS, S_CIRCLE,
+  S_THEME, S_COLOR, S_TEXT, S_TWINKLE, S_SKY, S_SKY_WAY, S_FADES, S_SOUNDS, S_CIRCLE,
   S_AUDIO, S_PC_SOUND, S_REORDER, S_PACKET, S_AT_ONCE, S_REPAIR, S_SPEED, S_PC_SCREEN, S_SHOULDER, S_MAPPING, S_PS,
   S_SPRINT, S_TAP, S_ACCEL, S_EDGES, S_AWAKE, S_LOG, S_VERSIONS
 };
@@ -63,27 +66,30 @@ typedef struct {
 } setting;
 
 static const setting k_settings[] = {
-  {S_CONNECTION, TAB_GENERAL, ROW_LIST, N_("Connection"),
-   N_("Where you play from. VitaMoon offers to change it when the PC only answers the other way.")},
   {S_LANGUAGE, TAB_GENERAL, ROW_LIST, N_("Language"), N_("The language of the menus and of what shows over the game.")},
   {S_STATS, TAB_GENERAL, ROW_LIST, N_("Statistics on screen"),
-   N_("Shown over the game. They can also be changed from the in-game menu.")},
+   N_("Shown over the games of the PC and of the PS5. The menu of the game changes them too.")},
   {S_WARNING, TAB_GENERAL, ROW_LIST, N_("Connection warning"),
-   N_("What shows over the game when the Wi-Fi weakens.")},
-  {S_RECONNECT, TAB_GENERAL, ROW_SWITCH, N_("Automatic reconnection"),
-   N_("When the connection drops, VitaMoon waits for it for a minute and goes back into the game by itself.")},
+   N_("What shows over the game when the Wi-Fi weakens. For the PS5, a message whatever the style, or nothing.")},
 
-  {S_DISPLAY, TAB_PICTURE, ROW_LIST, N_("Display"),
+  {S_CIRCLE, TAB_GENERAL, ROW_SWITCH, N_("Confirm with circle"),
+   N_("Circle confirms and cross goes back, as on Japanese consoles. In the menus only.")},
+
+  {S_CONNECTION, TAB_PC, ROW_LIST, N_("Connection"),
+   N_("Where you play from. VitaStream offers to change it when the PC only answers the other way.")},
+  {S_RECONNECT, TAB_PC, ROW_SWITCH, N_("Automatic reconnection"),
+   N_("When the connection drops, VitaStream waits for it for a minute and goes back into the game by itself.")},
+  {S_DISPLAY, TAB_PC, ROW_LIST, N_("Display"),
    N_("How the pictures reach the screen. Smooth keeps one in reserve, which hides the hesitations of the Wi-Fi.")},
-  {S_RESOLUTION, TAB_PICTURE, ROW_LIST, N_("Resolution"),
+  {S_RESOLUTION, TAB_PC, ROW_LIST, N_("Resolution"),
    N_("The size of the picture the PC sends. It changes at the next game.")},
-  {S_FPS, TAB_PICTURE, ROW_LIST, N_("Pictures a second"),
+  {S_FPS, TAB_PC, ROW_LIST, N_("Pictures a second"),
    N_("Fewer pictures ask less of the Wi-Fi, but the movement is less smooth. It changes at the next game.")},
-  {S_BITRATE, TAB_PICTURE, ROW_LIST, N_("Bitrate"),
+  {S_BITRATE, TAB_PC, ROW_LIST, N_("Bitrate"),
    N_("How much the PC sends. More is sharper, if the Wi-Fi can follow. At home and away each have their own.")},
-  {S_ON_LOSS, TAB_PICTURE, ROW_SWITCH, N_("Go on after a loss"),
+  {S_ON_LOSS, TAB_PC, ROW_SWITCH, N_("Go on after a loss"),
    N_("When a picture is lost, the next ones show at once, damaged for a moment, instead of a stop. To try if the picture often freezes.")},
-  {S_FILL, TAB_PICTURE, ROW_SWITCH, N_("Fill the screen"),
+  {S_FILL, TAB_PC, ROW_SWITCH, N_("Fill the screen"),
    N_("When the picture of the PC is not 16:9, shows its middle instead of black bars.")},
 
   {S_CONTROLLER, TAB_CONTROLS, ROW_LIST, N_("Controller"),
@@ -99,17 +105,16 @@ static const setting k_settings[] = {
    N_("Text suits everything you write. The other layouts are for the games that read the keys themselves.")},
 
   {S_THEME, TAB_LOOK, ROW_LIST, N_("Theme"), N_("The colours and the sky of the menus. The game is not changed.")},
+  {S_COLOR, TAB_LOOK, ROW_LIST, N_("Colour"), N_("Of the themes Light thread and Waves, and of what is selected.")},
   {S_TEXT, TAB_LOOK, ROW_LIST, N_("Text size"),
    N_("The size of the small text, in the menus and over the game. The titles do not change.")},
   {S_TWINKLE, TAB_LOOK, ROW_SWITCH, N_("Twinkling stars"), N_("The stars of the menus shine in turn.")},
-  {S_SKY, TAB_LOOK, ROW_LIST, N_("Moving sky"), N_("The stars turn around the moon, in the menus only.")},
+  {S_SKY, TAB_LOOK, ROW_LIST, N_("Moving sky"), N_("The stars turn around the moon, in the menus only. Light thread and Waves move too, unless it is still.")},
   {S_SKY_WAY, TAB_LOOK, ROW_LIST, N_("Direction of the sky"), N_("Which way the stars turn.")},
   {S_FADES, TAB_LOOK, ROW_SWITCH, N_("Transitions"),
    N_("The sections fade into each other and the frame of the selection glides. Off: everything changes at once.")},
   {S_SOUNDS, TAB_LOOK, ROW_SWITCH, N_("Menu sounds"),
    N_("A soft sound when you move, open or go back. Never during a game.")},
-  {S_CIRCLE, TAB_LOOK, ROW_SWITCH, N_("Confirm with circle"),
-   N_("Circle confirms and cross goes back, as on Japanese consoles. In the menus only.")},
 
   {S_AUDIO, TAB_ADVANCED, ROW_SWITCH, N_("Low-latency sound"),
    N_("Sound in small blocks, with a reserve that follows the Wi-Fi. Turn it off if the sound crackles.")},
@@ -129,7 +134,7 @@ static const setting k_settings[] = {
   {S_SHOULDER, TAB_ADVANCED, ROW_SWITCH, N_("Swap L1 R1 and L2 R2"),
    N_("L and R become the triggers, the rear pad sends L1 and R1. Turns the button file off.")},
   {S_MAPPING, TAB_ADVANCED, ROW_SWITCH, N_("Button file"),
-   N_("Uses mappings/vita.conf, in the folder of VitaMoon. Turns the swap of L and R off.")},
+   N_("Uses mappings/vita.conf, in the folder of VitaStream. Turns the swap of L and R off.")},
   {S_PS, TAB_ADVANCED, ROW_SWITCH, N_("PS button to the PC"),
    N_("One press goes to the PC, for Steam's menu for example. Two quick ones: the home screen of the Vita.")},
   {S_SPRINT, TAB_ADVANCED, ROW_LIST, N_("Double tap to sprint"),
@@ -426,11 +431,16 @@ static void values_of(int id, values *v) {
     case S_THEME: {
       static const struct { int theme; const char *desc; } k_themes[] = {
         {THEME_ECLIPSE, N_("Black and gold")}, {THEME_NIGHT, N_("Deep blue")}, {THEME_DAWN, N_("Copper red")},
-        {THEME_AURORA, N_("Green lights")}, {THEME_TWILIGHT, N_("Violet")}};
-      for (int i = 0; i < 5; i++)
+        {THEME_AURORA, N_("Green lights")}, {THEME_TWILIGHT, N_("Violet")},
+        {THEME_LIGHT, N_("Of VitaPlay, in five colours")}, {THEME_WAVES, N_("Of VitaRPS5, in five colours")}};
+      for (int i = 0; i < THEME_COUNT; i++)
         add(v, k_themes[i].theme, tr(theme_name(k_themes[i].theme)), tr(k_themes[i].desc), false, config.theme);
       break;
     }
+    case S_COLOR:
+      for (int i = 0; i < WAVES_COLORS; i++)
+        add(v, i, tr(waves_color_name(i)), NULL, false, config.theme_color);
+      break;
     case S_TEXT:
       add(v, 1, tr("Large"), tr("Easier to read on the Vita's screen"), true, config.large_text);
       add(v, 0, tr("Normal"), tr("As small as in the versions before"), false, config.large_text);
@@ -562,6 +572,10 @@ static void set_value(int id, int value) {
       config.theme = value;
       theme_select(value);
       break;
+    case S_COLOR:
+      config.theme_color = value;
+      theme_select(config.theme);
+      break;
     case S_TEXT:
       config.large_text = value != 0;
       theme_text_size_changed();
@@ -594,7 +608,11 @@ static void set_value(int id, int value) {
 static const char *blocked(int id) {
   switch (id) {
     case S_RESOLUTION: return play_paused() ? tr("It cannot change while a game is paused.") : NULL;
-    case S_SKY_WAY: return config.sky_speed == SKY_STILL ? tr("The sky is still: choose a speed first.") : NULL;
+    case S_COLOR: return theme_is_lunar(config.theme) ? tr("For the themes Light thread and Waves.") : NULL;
+    case S_TWINKLE: return theme_is_lunar(config.theme) ? NULL : tr("This theme has no stars.");
+    case S_SKY_WAY:
+      return !theme_is_lunar(config.theme) ? tr("This theme has no stars.")
+             : config.sky_speed == SKY_STILL ? tr("The sky is still: choose a speed first.") : NULL;
     case S_AT_ONCE:
       return config.display_mode == DISPLAY_MODE_LOW_LATENCY ? NULL : tr("Only for the Lowest latency display.");
     case S_TAP:
@@ -867,6 +885,17 @@ static void draw_page(bool on) {
            DRAW_W, 6, 23);
 }
 
+/* ---------------- what the PS5's engine follows ---------------- */
+
+void settings_share_ps5(void) {
+  const ps5_shared shared = {
+    .circle_confirms = config.jp_layout,
+    .alerts = config.net_indicator != NET_INDICATOR_OFF,
+    .stats = config.stats_level,
+  };
+  ps5_share(&shared);
+}
+
 /* ---------------- the section ---------------- */
 
 static int tab = TAB_GENERAL;
@@ -884,6 +913,8 @@ static void open_tab(int which) {
       rows[list.count++] = i;
   list.at = tab_at[tab];
   list.placed = false;
+  if (tab == TAB_PS5)
+    ps5_settings_enter();
 }
 
 static void enter(void) {
@@ -896,12 +927,18 @@ static const setting *selected(void) {
 }
 
 static void draw_tabs(void) {
-  float w = 0;
+  const float key_w = 24;
+  float w = 0, words = 0;
+  for (int i = 0; i < TAB_COUNT; i++)
+    words += theme_text_width(TS_HINT, tr(k_tabs[i]));
+  /* what the title leaves is shared between them */
+  float pad = (K_W - theme_text_width(TS_TITLE, tr("Settings")) - 24 - 2 * key_w - 12 - words) / TAB_COUNT;
+  if (pad > 26)
+    pad = 26;
   for (int i = 0; i < TAB_COUNT; i++) {
-    tab_w[i] = theme_text_width(TS_HINT, tr(k_tabs[i])) + 26;
+    tab_w[i] = theme_text_width(TS_HINT, tr(k_tabs[i])) + pad;
     w += tab_w[i];
   }
-  const float key_w = 24;
   float x = K_RIGHT - w - 2 * key_w - 12;
   theme_rounded_outline(x, 69, key_w, 18, 6, TH_TEXT2);
   theme_text_center(x + key_w / 2, 82, TH_TEXT2, TS_MICRO, "L");
@@ -964,8 +1001,16 @@ static void draw(bool on) {
     draw_page(on);
     return;
   }
+  if (tab == TAB_PS5 && ps5_settings_in_page()) {
+    ps5_settings_draw(on);
+    return;
+  }
   kit_title(tr("Settings"));
   draw_tabs();
+  if (tab == TAB_PS5) {
+    ps5_settings_draw(on);
+    return;
+  }
   kit_list_begin(&list);
   for (int i = 0; i < list.count; i++) {
     if (!kit_list_seen(&list, i))
@@ -1008,6 +1053,7 @@ static void choose(void) {
     set_value(s->id, v.value[chosen]);
   }
   config_save(config_path, &config);
+  settings_share_ps5();
 }
 
 static bool act(const kit_input *in, bool first) {
@@ -1023,6 +1069,9 @@ static bool act(const kit_input *in, bool first) {
       shown_page = PAGE_TABS;
     return false;
   }
+  if (tab == TAB_PS5 && ps5_settings_in_page())
+    return ps5_settings_act(in, first);
+  int was = tab;
   if ((in->pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER)) || (in->tap >= ZONE_TAB && in->tap < ZONE_TAB + TAB_COUNT))
     ui_sound(SOUND_MOVE);
   if (in->pressed & SCE_CTRL_RTRIGGER)
@@ -1031,6 +1080,8 @@ static bool act(const kit_input *in, bool first) {
     open_tab((tab + TAB_COUNT - 1) % TAB_COUNT);
   else if (in->tap >= ZONE_TAB && in->tap < ZONE_TAB + TAB_COUNT)
     open_tab(in->tap - ZONE_TAB);
+  if (tab == TAB_PS5)
+    return tab == was && ps5_settings_act(in, first);
   kit_list_move(&list, in->pressed);
   if (shell_touch(in, first, list.count, &list.at) || kit_confirm(in))
     choose();
@@ -1044,6 +1095,8 @@ static int hints(theme_hint_item *out) {
     out[n++] = (theme_hint_item){theme_cancel_glyph(), tr("Back")};
     return n;
   }
+  if (tab == TAB_PS5)
+    return ps5_settings_hints(out);
   out[n++] = (theme_hint_item){theme_confirm_glyph(), selected()->kind == ROW_SWITCH ? tr("Change") : tr("Choose")};
   out[n++] = (theme_hint_item){GLYPH_LR, tr("Tab")};
   out[n++] = (theme_hint_item){theme_cancel_glyph(), tr("Menu")};

@@ -1,9 +1,9 @@
 /*
- * The log's files: one per run of the app, <data>/logs/vitamoon-<stamp>.log,
+ * The log's files: one per run of the app, <data>/logs/vitastream-<stamp>.log,
  * the stamp (YYYYMMDD-HHMMSS, local time) being when the app started, as for
  * the statistics files. The newest LOG_KEEP_RUNS are kept. Up to 1.0.0-beta.11
- * the log was <data>/vitamoon.log, with the four runs before it as
- * vitamoon.1.log .. vitamoon.4.log; log.c moves those into logs/ once.
+ * the log was <data>/vitastream.log, with the four runs before it as
+ * vitastream.1.log .. vitastream.4.log; log.c moves those into logs/ once.
  * Kept free of Vita calls for tools/tests/test_log.c.
  */
 #pragma once
@@ -20,7 +20,7 @@
 #define LOG_PREFIX APP_DATA_DIR "-"
 #define LOG_SUFFIX ".log"
 
-/* The stamp of a log file's name ("vitamoon-<stamp>.log"), or NULL. */
+/* The stamp of a log file's name ("vitastream-<stamp>.log"), or NULL. */
 static inline const char *log_file_stamp(const char *name) {
   size_t prefix = strlen(LOG_PREFIX), suffix = strlen(LOG_SUFFIX), n = strlen(name);
   if (n != prefix + STATS_STAMP_LEN + suffix || strncmp(name, LOG_PREFIX, prefix) != 0 ||

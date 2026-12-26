@@ -31,7 +31,7 @@ typedef enum {
   QM_ACT_LATENCY,       /* close, then start the press-to-picture test (or stop it) */
   QM_ACT_MARK,          /* close, after a marker in the statistics at the moment the menu opened */
   QM_ACT_TRACE,         /* close, then start the frame trace (or end it) */
-  QM_ACT_PAUSE,         /* close, then pause the stream (VitaMoon's menus) */
+  QM_ACT_PAUSE,         /* close, then pause the stream (VitaStream's menus) */
   QM_ACT_QUIT,          /* close, then quit the game on the PC (confirmed) */
 } qm_action;
 

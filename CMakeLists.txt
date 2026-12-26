@@ -10,24 +10,26 @@ endif()
 add_compile_options(-g -Wall -Wextra -Wno-unused-parameter -Wno-pointer-sign -Wno-sign-compare -Wno-switch)
 
 
-project(vitamoon)
+project(vitastream)
 
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 # Package identity and version: the place to edit them (docs/RELEASING.md).
-# The name and data folder used by the code are in src/app_info.h.
-# VMOON0001 is the app's own title ID: it installs next to Moonlight
-# (XYZZ00002) and keeps its data in ux0:data/vitamoon. Up to 1.0.0-beta.1 the
-# app was Lune (LUNE00001, ux0:data/lune): its folder is moved on first start.
-set(TITLE_ID "VMOON0001")
-set(TITLE "VitaMoon")
-set(LIVEAREA_TITLE "VITAMOON")
-set(LIVEAREA_SUBTITLE "GAME STREAMING\nFROM YOUR PC")
-set(VERSION_MAJOR "2")
-set(VERSION_MINOR "0")
+# The name and data folder used by the code are in src/app_info.h, those of the PS5
+# engine in ps5/vita/include/app_paths.h.
+# VSTRM0001 is the app's own title ID: it installs next to VitaMoon (VMOON0001),
+# VitaPlay (VPLY00001), Moonlight (XYZZ00002) and VitaRPS5 (VRPS50001), and keeps its
+# data in ux0:data/vitastream.
+set(TITLE_ID "VSTRM0001")
+set(TITLE "VitaStream")
+set(LIVEAREA_TITLE "VITASTREAM")
+set(LIVEAREA_SUBTITLE "PC AND PS5 STREAMING")
+set(VERSION_MAJOR "0")
+set(VERSION_MINOR "1")
 set(VERSION_PATCH "0")
-set(VERSION_LABEL "rc.3")     # empty for a final release, e.g. "beta.1" or "rc.1" before one
-set(VERSION_NAME "Pleine Lune")  # milestone name, shown in the docs
+set(VERSION_LABEL "beta.1")     # empty for a final release, e.g. "beta.1" or "rc.1" before one
+set(VERSION_NAME "First light")  # milestone name, shown in the docs
 if(VERSION_LABEL)
+	set(VERSION_DASH_LABEL "-${VERSION_LABEL}")
 	set(VERSION_TEXT "v${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}-${VERSION_LABEL}")
 else()
 	set(VERSION_TEXT "v${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}")
@@ -101,11 +103,42 @@ include_directories(
 	third_party/mdnsniff/
 	third_party/qrcodegen/
 	third_party/libvita2d/
+	ps5/api/
 )
+
+# ---- the PS5 engine ----
+# Built apart, with its own options (VitaPlay's: -O3, gnu11, its own curl), into one
+# object that only shows the calls of ps5/api/ps5_engine.h (ps5/vita/CMakeLists.txt).
+include(ExternalProject)
+set(PS5_ENGINE ${CMAKE_BINARY_DIR}/ps5/ps5_engine.o)
+ExternalProject_Add(ps5
+	SOURCE_DIR ${CMAKE_SOURCE_DIR}/ps5
+	BINARY_DIR ${CMAKE_BINARY_DIR}/ps5
+	CMAKE_ARGS
+		-DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+		-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+		-DCMAKE_BUILD_TYPE=Release
+		-DCHIAKI_ENABLE_VITA=ON
+		-DCHIAKI_ENABLE_VITA_HOLEPUNCH=ON
+		-DCHIAKI_ENABLE_GUI=OFF
+		-DCHIAKI_ENABLE_CLI=OFF
+		-DCHIAKI_ENABLE_TESTS=OFF
+		-DVITASTREAM_VERSION=${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}${VERSION_DASH_LABEL}
+		-DVITASTREAM_COMMIT=${BUILD_COMMIT}
+		-DVITASTREAM_BRANCH=${BUILD_BRANCH}
+	BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target ps5-engine --parallel
+	BUILD_ALWAYS ON
+	BUILD_BYPRODUCTS ${PS5_ENGINE}
+	INSTALL_COMMAND ""
+)
+set_source_files_properties(${PS5_ENGINE} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 
 
 add_executable(${PROJECT_NAME}.elf
+	${PS5_ENGINE}
+
 	src/config.c
+	src/import.c
 	src/input/mapping.c
 	src/connection.c
 	src/safe_file.c
@@ -145,6 +178,14 @@ add_executable(${PROJECT_NAME}.elf
 	src/gui/sec_games.c
 	src/gui/pcs.c
 	src/gui/sec_sessions.c
+	src/gui/sec_ps5.c
+	src/gui/ps5_add.c
+	src/gui/ps5_account.c
+	src/gui/ps5_play.c
+	src/gui/ps5_overlay.c
+	src/gui/ps5_settings.c
+	src/gui/waves.c
+	src/gui/qr.c
 	src/gui/settings.c
 	src/gui/sec_help.c
 	src/gui/play.c
@@ -220,6 +261,7 @@ target_link_libraries(${PROJECT_NAME}.elf
 	-lSceIme_stub
 	-lSceAppUtil_stub
 	-lSceMotion_stub
+	-lSceAudioIn_stub
 	-lvita2d
 	-lSceGxm_stub
 	-lScePgf_stub
@@ -231,6 +273,8 @@ target_link_libraries(${PROJECT_NAME}.elf
 	-lm
 	-lc
 )
+
+add_dependencies(${PROJECT_NAME}.elf ps5)
 
 add_custom_target(${PROJECT_NAME}.velf ALL
 	COMMAND vita-elf-create ${PROJECT_NAME}.elf ${PROJECT_NAME}.velf
@@ -261,6 +305,7 @@ add_custom_target(${PROJECT_NAME}.vpk ALL
 			--add ${CMAKE_SOURCE_DIR}/assets/LICENSE.Inter=assets/LICENSE.Inter
 			--add ${CMAKE_SOURCE_DIR}/assets/LICENSE.Poppins=assets/LICENSE.Poppins
 			--add ${CMAKE_SOURCE_DIR}/assets/LICENSE.icons=assets/LICENSE.icons
+			--add ${CMAKE_SOURCE_DIR}/LICENSE=LICENSE
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_night.png=assets/bg_night.png
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_dawn.png=assets/bg_dawn.png
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_aurora.png=assets/bg_aurora.png
@@ -282,7 +327,7 @@ add_dependencies(${PROJECT_NAME}.vpk ${PROJECT_NAME}.velf param.sfo)
 
 add_subdirectory(third_party)
 
-option(USE_DIR_UMA0 "Keep the data folder in uma0:data/vitamoon instead of ux0:data/vitamoon" OFF)
+option(USE_DIR_UMA0 "Keep the data folder in uma0:data/vitastream instead of ux0:data/vitastream" OFF)
 if(USE_DIR_UMA0)
   add_definitions(-DUSE_DIR_UMA0)
 endif()

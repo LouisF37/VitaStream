@@ -38,3 +38,8 @@ void vitapower_stop();
  * on. Calls nest. */
 void vitapower_busy_begin(void);
 void vitapower_busy_end(void);
+
+/* Around a game of the PS5, whose engine sets the clocks itself (Settings, PS5,
+ * Speed): what they were in the menus is put back after it. */
+void vitapower_lend_clocks(void);
+void vitapower_take_back_clocks(void);

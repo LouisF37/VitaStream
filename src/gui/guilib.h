@@ -13,6 +13,7 @@
 #define ICON_SIZE         28
 #define ICON_GAMEPAD      "\xef\x84\x9b"   /* U+F11B */
 #define ICON_DESKTOP      "\xef\x84\x88"   /* U+F108 */
+#define ICON_CONSOLE      "\xee\x80\x80"   /* U+E000, ours (tools/art/make_icons.py) */
 #define ICON_HISTORY      "\xef\x87\x9a"   /* U+F1DA */
 #define ICON_COG          "\xef\x80\x93"   /* U+F013 */
 #define ICON_HELP         "\xef\x81\x99"   /* U+F059 */
@@ -23,6 +24,9 @@
 #define ICON_PLAY         "\xef\x81\x8b"   /* U+F04B */
 #define ICON_PLUS         "\xef\x81\xa7"   /* U+F067 */
 #define ICON_CHECK        "\xef\x80\x8c"   /* U+F00C */
+#define ICON_USER         "\xef\x80\x87"   /* U+F007, the PlayStation account */
+#define ICON_MIC          "\xef\x84\xb0"   /* U+F130 */
+#define ICON_MIC_OFF      "\xef\x84\xb1"   /* U+F131 */
 #define ICON_STAR_SIZE    22
 #define ICON_STAR         "\xef\x80\x85"   /* U+F005, favourite games */
 /* Over the game (video/vita.c). */

@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * New versions of VitaMoon: told once a day at most, asked for at any time in
+ * New versions of VitaStream: told once a day at most, asked for at any time in
  * Help > About, downloaded and installed from there.
  *
  * GitHub is asked for its list of versions; nothing is sent. The package is

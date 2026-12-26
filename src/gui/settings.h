@@ -17,6 +17,10 @@
 const char *settings_display_name(int mode);
 int settings_display_choices(kit_choice *out, int *modes);
 
+/* Tells the PS5's engine the settings that are the whole app's: which button
+ * confirms, the statistics, the warnings. After each change, and before a game. */
+void settings_share_ps5(void);
+
 /* Finds the stream sizes the Vita's decoder accepts, in the background from
  * the start-up. Settings and the start of a stream wait for it: both use the
  * decoder. */

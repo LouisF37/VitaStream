@@ -2,15 +2,15 @@
 #define SPLASH_H
 
 /* Start-up screen: drawn from the first frame vita2d can show, on the theme's
- * sky, while VitaMoon loads. The moon waxes with the loading and becomes the
- * VitaMoon mark once everything is ready; the mark and the name then move to
+ * sky, while VitaStream loads. The moon waxes with the loading and becomes the
+ * VitaStream mark once everything is ready; the mark and the name then move to
  * the top bar of Home (timeline: splash_logic.h). */
 
 #include <stdbool.h>
 
 typedef struct {
   const char *name;           /* for the log */
-  const char *(*run)(void);   /* NULL when it went well, else why VitaMoon cannot start */
+  const char *(*run)(void);   /* NULL when it went well, else why VitaStream cannot start */
   int weight;                 /* its share of the moon's progress */
 } splash_step;
 

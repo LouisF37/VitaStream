@@ -2,7 +2,7 @@
 #define MOON_H
 
 /* The waiting moon: which of its pictures to show (assets/moon_00.png, a new
- * moon, to moon_11.png, the full moon, which is the VitaMoon mark). Kept free
+ * moon, to moon_11.png, the full moon, which is the VitaStream mark). Kept free
  * of Vita calls: tested on a PC (tools/tests/test_ui.c). The drawing is in
  * guilib.c, its uses in play.c and add_pc.c. */
 

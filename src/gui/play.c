@@ -41,6 +41,7 @@
 #include "../wake_on_lan.h"
 
 #include "client.h"
+#include "ps5_engine.h"
 #include "errors.h"
 #include "http.h"
 
@@ -204,11 +205,11 @@ void play_say_unreachable(int code, const char *pc) {
   char title[192];
   switch (code) {
     case GS_OUT_OF_MEMORY:
-      kit_error(tr("Not enough memory"), "%s", tr("Close VitaMoon, open it again, then try once more."));
+      kit_error(tr("Not enough memory"), "%s", tr("Close VitaStream, open it again, then try once more."));
       break;
     case GS_BAD_KEY:
       snprintf(title, sizeof(title), tr("The pairing with %s cannot be read"), pc);
-      kit_error(title, "%s", tr("Its files were left as they are: close VitaMoon and try again. If it goes on, forget this PC in its options and add it again. Do it near the PC: a code has to be typed there."));
+      kit_error(title, "%s", tr("Its files were left as they are: close VitaStream and try again. If it goes on, forget this PC in its options and add it again. Do it near the PC: a code has to be typed there."));
       break;
     case GS_UNSUPPORTED_VERSION:
       kit_error(tr("This version of Sunshine is not supported"), "%s", detail());
@@ -237,7 +238,7 @@ static bool find_address(const device_info_t *pc) {
   char title[192];
   if (!route_internet_address_usable(pc->external)) {
     snprintf(title, sizeof(title), tr("The Internet address of %s is not known"), pc->name);
-    kit_error(title, "%s", tr("Play once at home and VitaMoon will find it, or type it in the options of the PC."));
+    kit_error(title, "%s", tr("Play once at home and VitaStream will find it, or type it in the options of the PC."));
     return false;
   }
   if (route_is_ipv4(pc->external)) {
@@ -845,6 +846,7 @@ static void say_how_it_went(int id) {
 }
 
 void play_game(int id, const char *name) {
+  ps5_rest();   /* one engine at a time: the PS5's leaves the Wi-Fi and the processor */
   games_update_cancel();
   stop_host_scan_thread();
   vitapower_config(config);
@@ -893,13 +895,19 @@ void play_game(int id, const char *name) {
   guilib_free_moon();
   gui_touch_reset();
   shell_stale();
+  if (!play_paused())
+    ps5_wake();
   say_how_it_went(id);
 }
 
 bool play_quit(void) {
   games_update_stop();
-  if (play_paused())
-    return close_game();
+  if (play_paused()) {
+    bool closed = close_game();
+    if (!play_paused())
+      ps5_wake();
+    return closed;
+  }
   /* open on the PC, but not from here: the PC is asked first */
   device_info_t *pc = games_pc();
   if (!pc || !find_address(pc))
@@ -947,6 +955,7 @@ void play_leave(void) {
     connection_terminate();
     connection_close_idle();
   }
+  ps5_wake();
 }
 
 #ifdef UI_PREVIEW

@@ -1,5 +1,5 @@
 /*
- * This file is part of VitaMoon (GPL-3.0, see LICENSE). See identity.h.
+ * This file is part of VitaStream (GPL-3.0, see LICENSE). See identity.h.
  */
 
 #include "identity.h"
@@ -26,7 +26,7 @@
 #define PATH_LEN 512
 #define MAX_FILE 16384   /* a PEM key or certificate is about 1.7 KB */
 
-/* Not a secret: it only made the passphrase VitaMoon's own. */
+/* Not a secret: it only made the passphrase VitaStream's own. */
 static const char k_salt[] = "VitaMoon pairing key v1";
 
 #define PASSPHRASE_LEN (SHA256_DIGEST_LENGTH * 2)

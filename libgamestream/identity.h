@@ -1,5 +1,5 @@
 /*
- * This file is part of VitaMoon (GPL-3.0, see LICENSE).
+ * This file is part of VitaStream (GPL-3.0, see LICENSE).
  *
  * The certificate and private key by which a PC knows this Vita once paired,
  * one pair per PC, in the PC's folder (client.pem, key.pem).

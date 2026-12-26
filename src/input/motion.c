@@ -52,6 +52,11 @@ bool vita_motion_init() {
            start_motion_thread(vitainput_motion_accel_thread);
 }
 
+void vita_motion_resume(void) {
+  sceMotionStartSampling();
+  sceMotionSetDeadband(1);   /* the system's default, which the threads above were measured with */
+}
+
 /* Delay between two reports for a rate asked by the host. Bounded so that an
  * unexpected rate (0, or above 500 Hz) can neither divide by zero nor turn the
  * thread into a busy loop. */

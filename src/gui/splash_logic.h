@@ -5,9 +5,9 @@
  * Vita calls: tested on a PC (tools/tests/test_splash.c). The drawing is in
  * splash.c.
  *
- * While VitaMoon loads, the moon of assets/moon.png waxes with the loading,
+ * While VitaStream loads, the moon of assets/moon.png waxes with the loading,
  * from the new moon (picture 0) to the last phase before the full moon
- * (MOON_PHASES - 2). The full moon is the VitaMoon mark: it is reached only
+ * (MOON_PHASES - 2). The full moon is the VitaStream mark: it is reached only
  * once everything is loaded. It stays a moment, then the mark and the name
  * move to their places in the top bar of Home, which takes over from there.
  * Everything follows real time, never a count of frames. */
@@ -17,7 +17,7 @@
 
 #include "moon.h"
 
-/* Where the moon and the name are while VitaMoon loads (960x544 screen). */
+/* Where the moon and the name are while VitaStream loads (960x544 screen). */
 #define SPLASH_MOON_CX    480.0f   /* the moon's centre */
 #define SPLASH_MOON_CY    226.0f
 #define SPLASH_NAME_BASE  330.0f   /* the name's baseline, centred under it */

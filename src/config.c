@@ -179,6 +179,8 @@ static int ini_handle(void *out, const char *section, const char *name,
       config->language = INT(value);
     } else if (strcmp(name, "theme") == 0) {
       config->theme = INT(value);
+    } else if (strcmp(name, "theme_color") == 0) {
+      config->theme_color = INT(value);
     } else if (strcmp(name, "touchscreen_mode") == 0) {
       config->touchscreen_mode = atoi(value);
     } else if (strcmp(name, "controller_type") == 0) {
@@ -274,6 +276,8 @@ void config_sanitize(PCONFIGURATION config) {
     config->language = 0;
   if (config->theme < 0 || config->theme >= CONFIG_THEME_COUNT)
     config->theme = 0;
+  if (config->theme_color < 0 || config->theme_color >= CONFIG_THEME_COLORS)
+    config->theme_color = 0;
   if (config->keyboard_layout < 0 || config->keyboard_layout >= CONFIG_KEYBOARD_LAYOUT_COUNT)
     config->keyboard_layout = CONFIG_KEYBOARD_TEXT;
 }
@@ -340,6 +344,7 @@ void config_save(const char* filename, PCONFIGURATION config) {
   write_config_int(fd, "keyboard_layout", config->keyboard_layout);
   write_config_int(fd, "language", config->language);
   write_config_int(fd, "theme", config->theme);
+  write_config_int(fd, "theme_color", config->theme_color);
   write_config_int(fd, "touchscreen_mode", config->touchscreen_mode);
   write_config_bool(fd, "swap_shoulder_buttons", config->swap_shoulder_buttons); // top level
   write_config_bool(fd, "transitions", config->transitions);
@@ -418,7 +423,7 @@ void update_layout() {
   }
 }
 
-/* The values VitaMoon starts with, before the config file is read. */
+/* The values VitaStream starts with, before the config file is read. */
 void config_set_defaults(PCONFIGURATION config) {
   LiInitializeStreamConfiguration(&config->stream);
 
@@ -498,6 +503,7 @@ void config_set_defaults(PCONFIGURATION config) {
   config->auto_reconnect = true;
   config->language = 0; // English
   config->theme = CONFIG_THEME_DEFAULT;   // Eclipse
+  config->theme_color = 0;                // Ocean
   // Text typing works whatever the PC's keyboard layout (an AZERTY PC turns
   // the US key positions into other letters).
   config->keyboard_layout = CONFIG_KEYBOARD_TEXT;

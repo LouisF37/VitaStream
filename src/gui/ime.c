@@ -31,7 +31,7 @@
 static uint16_t ime_title_utf16[SCE_IME_DIALOG_MAX_TITLE_LENGTH];
 static uint16_t ime_initial_text_utf16[SCE_IME_DIALOG_MAX_TEXT_LENGTH];
 static uint16_t ime_input_text_utf16[SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
-static uint8_t ime_input_text_utf8[SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
+static uint8_t ime_input_text_utf8[3 * SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
 
 void utf16_to_utf8(uint16_t *src, uint8_t *dst) {
   int i;
@@ -115,21 +115,21 @@ void oslOskGetText(char *text){
 #define IME_RESULT_SIZE 256   /* smallest buffer handed to the dialog by its callers */
 #define ABSENT_FRAMES 180     /* a keyboard not there for 3 s will not come */
 
-int ime_dialog_type(SceImeType type, char *text, const char *title, const char *def) {
+/* text: `size` bytes, IME_RESULT_SIZE at least. */
+static int ime_dialog_type(SceImeType type, char *text, size_t size, const char *title, const char *def, int max_length) {
   sceCommonDialogSetConfigParam(&(SceCommonDialogConfigParam){});
 
-  char userText[512] = "";
-  if (def) {
-    snprintf(userText, sizeof(userText), "%s", def);
-  }
+  /* three bytes at most for each of the 16-bit units typed */
+  static char userText[3 * SCE_IME_DIALOG_MAX_TEXT_LENGTH + 1];
+  snprintf(userText, 512, "%s", def ? def : "");
 
   int ret = 0;
   // Present the caller's frame: the dialog draws its own frames from here on.
   ui_end();
-  if (!open_dialog(type, title, userText, 128)) {
-    /* said, and as if the user had closed it: up to 2.0.0-rc.2 VitaMoon waited
+  if (!open_dialog(type, title, userText, max_length)) {
+    /* said, and as if the user had closed it: up to 2.0.0-rc.2 VitaStream waited
      * for ever for a keyboard that was not there */
-    kit_error(tr("The keyboard did not open"), "%s", tr("Close VitaMoon, open it again, then try once more."));
+    kit_error(tr("The keyboard did not open"), "%s", tr("Close VitaStream, open it again, then try once more."));
     return -1;
   }
 
@@ -159,11 +159,11 @@ int ime_dialog_type(SceImeType type, char *text, const char *title, const char *
         ret = -1;
       } else {
         oslOskGetText(userText);
-        /* Every caller provides at least IME_RESULT_SIZE bytes; 128 characters can
-         * take more than that in UTF-8, so cut on a character boundary. */
+        /* What is typed can take more bytes in UTF-8 than the caller has: cut on a
+         * character boundary. */
         size_t len = strlen(userText);
-        if (len > IME_RESULT_SIZE - 1) {
-          len = IME_RESULT_SIZE - 1;
+        if (len > size - 1) {
+          len = size - 1;
           while (len > 0 && ((unsigned char)userText[len] & 0xC0) == 0x80)
             len--;
         }
@@ -187,9 +187,13 @@ int ime_dialog_type(SceImeType type, char *text, const char *title, const char *
 }
 
 int ime_dialog_string(char *text, const char *title, const char *def) {
-  return ime_dialog_type(SCE_IME_TYPE_DEFAULT, text, title, def);
+  return ime_dialog_type(SCE_IME_TYPE_DEFAULT, text, IME_RESULT_SIZE, title, def, 128);
 }
 
 int ime_dialog_number(char *text, const char *title, const char *def) {
-  return ime_dialog_type(SCE_IME_TYPE_EXTENDED_NUMBER, text, title, def);
+  return ime_dialog_type(SCE_IME_TYPE_EXTENDED_NUMBER, text, IME_RESULT_SIZE, title, def, 128);
+}
+
+int ime_dialog_link(char *text, size_t size, const char *title) {
+  return ime_dialog_type(SCE_IME_TYPE_URL, text, size, title, NULL, size > 1024 ? 1024 : (int)size - 1);
 }

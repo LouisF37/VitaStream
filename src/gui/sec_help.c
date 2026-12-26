@@ -33,9 +33,9 @@ typedef struct {
 static const topic k_topics[] = {
   {N_("Add a PC"), {
     {N_("Sunshine on the PC"), N_("Free, left running: app.lizardbyte.dev/Sunshine")},
-    {N_("PC, then Add a PC"), N_("VitaMoon finds it by itself, or type its address.")},
+    {N_("PC, then Add a PC"), N_("VitaStream finds it by itself, or type its address.")},
     {N_("The code"), N_("Type it in Sunshine's page on the PC, PIN tab. Once is enough.")},
-    {N_("The test"), N_("VitaMoon measures it and chooses the settings.")}}},
+    {N_("The test"), N_("VitaStream measures it and chooses the settings.")}}},
   {N_("Add games"), {
     {N_("Sunshine's page"), N_("https://localhost:47990 on the PC, Applications, Add New.")},
     {N_("The game"), N_("Its name. Detached Commands: steam://rungameid/number")},
@@ -47,15 +47,30 @@ static const topic k_topics[] = {
     {N_("Keyboard"), N_("START + left, or from the in-game menu")},
     {N_("Quit the game"), N_("In-game menu, then Quit the game")}}},
   {N_("Play away"), {
-    {N_("At home first"), N_("Play once at home: VitaMoon keeps the address of your PC.")},
+    {N_("At home first"), N_("Play once at home: VitaStream keeps the address of your PC.")},
     {N_("Open on the box"), N_("TCP 47984, 47989, 48010 and UDP 47998 to 48000.")},
-    {N_("Away"), N_("Settings, Connection: Away. VitaMoon offers it if needed.")},
+    {N_("Away"), N_("Settings, Connection: Away. VitaStream offers it if needed.")},
     {N_("A PC that stays on"), N_("It cannot be woken up from the Internet.")}}},
   {N_("Stutter and delay"), {
     {N_("The Wi-Fi"), N_("In 2.4 GHz: play close to the box, on a quiet channel.")},
     {N_("The PC"), N_("Connect it to the box with a cable if you can.")},
     {N_("The Vita"), NULL},   /* depends on its settings: vita_text() */
     {N_("Sessions"), N_("They say what went wrong. A lower bitrate often helps.")}}},
+  {N_("Add a PS5"), {
+    {N_("On the console"), N_("Settings, System, Remote Play: turn it on.")},
+    {N_("PS5, then Add a PS5"), N_("VitaStream finds it by itself, or type its address.")},
+    {N_("The code"), N_("On the console: Remote Play, Link Device. Eight digits, once.")},
+    {N_("From rest mode"), N_("System, Power Saving, Rest Mode: stay connected, and turn on from the network.")}}},
+  {N_("During a PS5 game"), {
+    {N_("In-game menu"), N_("L + R + START, or its corner of the screen")},
+    {N_("PS button"), N_("In the menu of the game, or on a corner you choose.")},
+    {N_("L2, R2, L3, R3"), N_("The pad at the back. Settings, PS5, Buttons.")},
+    {N_("Quit"), N_("In-game menu, Leave the game, twice.")}}},
+  {N_("PS5 away from home"), {
+    {N_("Through PlayStation"), N_("Sign in once, in PS5, PlayStation account. Nothing to open on the box.")},
+    {N_("Direct link"), N_("Quicker, if the box lets it in: TCP 9295, UDP 9296, 9297, 9302, 9303.")},
+    {N_("Its address"), N_("The one of your box: options of the PS5, Direct link.")},
+    {N_("Rest mode"), N_("The console must allow it to be turned on from the network.")}}},
   {N_("About"), {{NULL, NULL}}},
 };
 #define TOPIC_COUNT ((int)(sizeof(k_topics) / sizeof(k_topics[0])))
@@ -92,10 +107,10 @@ static void draw_about(float x, float w) {
   else
     snprintf(line, sizeof(line), "%s", tr("Look for an update"));
   kit_button(ZONE_UPDATE, x, K_TOP + 84, 38, NULL, line, true, false);
-  float y = kit_text(x, K_TOP + 152, TS_SMALL, TH_TEXT2, tr("Free software (GPL): github.com/LouisF37/VitaMoon"), (int)w, 2, 20);
-  y = kit_text(x, y + 9, TS_SMALL, TH_TEXT2, tr("From vita-moonlight (xyzz) and Moonlight Embedded (Iwan Timmer)."), (int)w, 3, 20);
-  y = kit_text(x, y + 9, TS_SMALL, TH_TEXT2,
-               tr("Ideas from VitaRPS5 (Mauricio), juanjsebgarcia, dubleyu, NowaLone and alex4580."), (int)w, 3, 20);
+  float y = kit_text(x, K_TOP + 152, TS_SMALL, TH_TEXT2, tr("Free software (AGPL): github.com/LouisF37/VitaStream"), (int)w, 2, 20);
+  y = kit_text(x, y + 9, TS_SMALL, TH_TEXT2, tr("PC: from vita-moonlight (xyzz) and Moonlight Embedded (Iwan Timmer)."), (int)w, 3, 20);
+  y = kit_text(x, y + 9, TS_SMALL, TH_TEXT2, tr("PS5: from VitaRPS5 (Mauricio), Vitaki and Chiaki (Florian Maerkl)."), (int)w, 3, 20);
+  y = kit_text(x, y + 9, TS_SMALL, TH_TEXT2, tr("Ideas from juanjsebgarcia, dubleyu, NowaLone and alex4580."), (int)w, 3, 20);
   kit_text(x, y + 9, TS_SMALL, TH_TEXT3, tr("Not affiliated with Moonlight, Sunshine or Sony."), (int)w, 2, 20);
 }
 

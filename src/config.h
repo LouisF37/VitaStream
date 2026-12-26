@@ -61,8 +61,10 @@ struct special_keys {
 };
 
 /* Number of colour themes (THEME_COUNT in src/gui/theme.h, checked there). */
-#define CONFIG_THEME_COUNT 5
-/* Eclipse (THEME_ECLIPSE in gui/theme.h, checked there): the look VitaMoon is known by. */
+#define CONFIG_THEME_COUNT 7
+/* Colours of the two that have no sky (WAVES_COLORS in src/gui/waves.h, checked in theme.c). */
+#define CONFIG_THEME_COLORS 5
+/* Eclipse (THEME_ECLIPSE in gui/theme.h, checked there): the look VitaStream is known by. */
 #define CONFIG_THEME_DEFAULT 4
 /* Keyboard layouts: KeyboardLayout in input/keyboardkeys.h (checked there). */
 #define CONFIG_KEYBOARD_LAYOUT_COUNT 4
@@ -90,7 +92,7 @@ typedef struct _CONFIGURATION {
   bool jp_layout;
   int stats_level;          // STATS_*
   char active_pc[128];      // the PC whose games are shown; empty: the first one paired
-  bool check_versions;      // say when a new version of VitaMoon is out (src/update.h)
+  bool check_versions;      // say when a new version of VitaStream is out (src/update.h)
   bool check_betas;         // ... betas too
   bool center_region_only;
   bool save_debug_log;
@@ -125,6 +127,7 @@ typedef struct _CONFIGURATION {
   int keyboard_layout; // 0=EN_US, 1=ES_ES, 2=ES_LATAM, 3=text (KeyboardLayout, input/keyboardkeys.h)
   int language; // interface language: LANG_EN / LANG_FR / LANG_ES (see i18n.h)
   int theme;    // colour theme of the menus: THEME_* in src/gui/theme.h
+  int theme_color;      // colour of the themes Light thread and Waves: WAVES_* in src/gui/waves.h
   int touchscreen_mode; // 0=off, 1=DS4, 2=Mouse absoluto, 3=Tableta multitouch
   int controller_type; // 1: Xbox, 2: PS (default), 3: Nintendo, 4: Generic
   bool swap_shoulder_buttons; // swap R1/L1 <-> R2/L2

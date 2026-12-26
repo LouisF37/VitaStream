@@ -64,6 +64,7 @@
 #include <psp2/system_param.h>
 
 #include "client.h"
+#include "ps5_engine.h"
 #include "graphics.h"
 #include "device.h"
 #include "gui/guilib.h"
@@ -92,11 +93,16 @@ SceNetInitParam net_param = {
   .flags = 0
 };
 
+/* The heap of both engines: the PS5's was measured with 64 MB (the pictures that wait for
+ * its decoder, its many sockets), the PC's with the 32 MB newlib gives when nothing is
+ * said. They never stream together, but each keeps its lists while the other plays. */
+unsigned int _newlib_heap_size_user = 80 * 1024 * 1024;
+
 /* Start-up failed: the message printed just before stays on the screen. The
  * original loop ended at once (no connection is ready at start-up) and the app
  * went on without its network or its controls, to crash further on. */
 void loop_forever(void) {
-  printf("\nVitaMoon cannot start. Press the PS button to close it.\n");
+  printf("\nVitaStream cannot start. Press the PS button to close it.\n");
   while (1)
     sceKernelDelayThread(1000 * 1000);
 }
@@ -180,6 +186,15 @@ static const char *start_decoder_probe(void) {
   return NULL;
 }
 
+/* The PS5 engine: its settings, and the search for the consoles of the network. The
+ * PCs are there without it: what goes wrong is in its log, and said by its section. */
+static const char *start_consoles(void) {
+  if (!ps5_start())
+    LOGE("app", "the PS5 engine did not start");
+  settings_share_ps5();
+  return NULL;
+}
+
 static const char *start_hosts(void) {
   set_pairing_device_name();
   load_all_known_devices();
@@ -203,11 +218,11 @@ int main(int argc, char* argv[]) {
   // The config is not saved before every value is initialized
   config_parse(argc, argv, &config);
   // The folder found above wins over the one written in the settings file
-  // (Lune's folder name, before it was moved).
+  // (VitaMoon's, when the settings were copied from it).
   TEXT_SET(config.key_dir, out_key_dir);
   log_set_detailed(config.save_debug_log);
   if (check_dir_migrated_from())
-    LOGI("app", "data moved from %s (Lune) to %s", check_dir_migrated_from(), config.key_dir);
+    LOGI("app", "first start: %s copied to %s", check_dir_migrated_from(), config.key_dir);
   {
     SceKernelSystemSwVersion fw;
     memset(&fw, 0, sizeof(fw));
@@ -229,6 +244,7 @@ int main(int argc, char* argv[]) {
     {"controls", start_controls, 1},
     {"decoder probe", start_decoder_probe, 0},
     {"hosts", start_hosts, 1},
+    {"consoles", start_consoles, 1},
   };
   const char *error = splash_run(steps, sizeof(steps) / sizeof(steps[0]));
   vitapower_busy_end();

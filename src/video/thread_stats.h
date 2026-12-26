@@ -23,11 +23,11 @@
 typedef enum {
   TS_VIDEO_RECV,   /* moonlight-common-c "VideoRecv": video packets */
   TS_VIDEO_DEC,    /* "VideoDec": hardware decode (and drawing in Direct mode) */
-  TS_DISPLAY,      /* VitaMoon "vid_display": drawing and flips */
+  TS_DISPLAY,      /* VitaStream "vid_display": drawing and flips */
   TS_AUDIO_RECV,   /* "AudioRecv" */
   TS_AUDIO_DEC,    /* "AudioDec": Opus decode and output (normal audio) */
-  TS_AUDIO_OUT,    /* VitaMoon "vita_audio_out" (low-latency audio) */
-  TS_INPUT,        /* VitaMoon's input thread: controller and touch */
+  TS_AUDIO_OUT,    /* VitaStream "vita_audio_out" (low-latency audio) */
+  TS_INPUT,        /* VitaStream's input thread: controller and touch */
   TS_INPUT_SEND,   /* "InputSend": controller packets to the PC */
   TS_CONTROL,      /* "ControlRecv": control stream (ENet) */
   TS_COUNT

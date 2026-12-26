@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * VitaMoon's one screen: the menu on the left, always there, and the section
+ * VitaStream's one screen: the menu on the left, always there, and the section
  * chosen in it on the right.
  */
 #pragma once
@@ -15,7 +15,7 @@
 #include "../sessions_logic.h"
 #include "sound.h"
 
-enum { SECTION_GAMES, SECTION_PCS, SECTION_SESSIONS, SECTION_SETTINGS, SECTION_HELP, SECTION_COUNT };
+enum { SECTION_GAMES, SECTION_PCS, SECTION_PS5, SECTION_SESSIONS, SECTION_SETTINGS, SECTION_HELP, SECTION_COUNT };
 
 typedef struct {
   const char *key;                          /* for the log and the preview */
@@ -31,7 +31,7 @@ typedef struct {
   int (*hints)(theme_hint_item *out);
 } section;
 
-extern const section section_games, section_pcs, section_sessions, section_settings, section_help;
+extern const section section_games, section_pcs, section_ps5, section_sessions, section_settings, section_help;
 
 /* Goes to a section, the selection in it. */
 void shell_go(int which);

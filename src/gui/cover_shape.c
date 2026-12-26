@@ -1,5 +1,5 @@
 /*
- * This file is part of VitaMoon.
+ * This file is part of VitaStream.
  */
 #include "cover_shape.h"
 

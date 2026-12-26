@@ -123,7 +123,7 @@ static void boost_clocks() {
 
 /* Puts the frequencies back. The GPU is set again after its crossbar, then
  * read back: in the 1.6.0 tests (1/12), turning the setting off without
- * restarting VitaMoon left the GPU at 222 MHz for the next stream while the
+ * restarting VitaStream left the GPU at 222 MHz for the next stream while the
  * CPU was back at 333 MHz. The likely cause, not confirmed on a Vita: the
  * GPU at 111 MHz refused while its crossbar was still at 166 MHz. Whatever
  * stays different is logged. */
@@ -189,6 +189,34 @@ void vitapower_stop() {
   streaming = false;
   update_clocks_locked();
   pthread_mutex_unlock(&clock_lock);
+}
+
+/* Outside a stream of the PC: the menus' own, the system's unless a boost is on. */
+static int lent_arm, lent_gpu, lent_bus, lent_xbar;
+
+void vitapower_lend_clocks(void) {
+  lent_arm = scePowerGetArmClockFrequency();
+  lent_gpu = scePowerGetGpuClockFrequency();
+  lent_bus = scePowerGetBusClockFrequency();
+  lent_xbar = scePowerGetGpuXbarClockFrequency();
+}
+
+void vitapower_take_back_clocks(void) {
+  if (!lent_arm)
+    return;
+  scePowerSetArmClockFrequency(lent_arm);
+  scePowerSetBusClockFrequency(lent_bus);
+  /* one can be refused while the other is not at its place yet, as above */
+  for (int tries = 0; tries < 4; tries++) {
+    if (tries)
+      sceKernelDelayThread(1000);
+    scePowerSetGpuXbarClockFrequency(lent_xbar);
+    scePowerSetGpuClockFrequency(lent_gpu);
+    if (scePowerGetGpuClockFrequency() == lent_gpu && scePowerGetGpuXbarClockFrequency() == lent_xbar)
+      break;
+  }
+  LOGD("power", "clocks after the PS5's game: cpu %d, gpu %d, bus %d, xbar %d MHz", scePowerGetArmClockFrequency(),
+       scePowerGetGpuClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuXbarClockFrequency());
 }
 
 int vitapower_wifi_power_save(void) {

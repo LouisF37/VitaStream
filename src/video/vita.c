@@ -328,7 +328,7 @@ int sceCodecEngineFreeMemoryFromUnmapMemBlock(SceUID uid, SceUIntVAddr addr);
 #define TWO_STEP_ES_FULL        0x8062000Au   /* the decoder has no room for the frame yet */
 #define TWO_STEP_ES_INVALID     0x8062000Du   /* seen by VitaIPTV on frames that decoded fine */
 static bool two_step = false;            /* this stream's decoder came from the internal calls */
-static bool two_step_used_this_run = false;  /* the internal settings were sent since VitaMoon started */
+static bool two_step_used_this_run = false;  /* the internal settings were sent since VitaStream started */
 static SceInt32 two_step_state = 0;      /* the int both internal decode calls share */
 static SceUID two_step_cdram = -1;       /* the codec engine's working memory */
 static SceUID two_step_unmap = -1;
@@ -502,7 +502,7 @@ static void decoder_release(void) {
  * usual decoder. */
 /* A call the firmware does not have. The decoder's and the codec engine's
  * stub libraries are linked weak (CMakeLists.txt, 1.7.0-beta.4): an internal
- * call missing from some firmware no longer stops VitaMoon from starting; the
+ * call missing from some firmware no longer stops VitaStream from starting; the
  * loader leaves its stub as VitaSDK made it, "mvn r0, #0; bx lr" (return -1).
  * Checked before any internal call, so that a missing one means the usual
  * decoder, untouched. */
@@ -948,8 +948,8 @@ static int vita_setup(int videoFormat, int width, int height, int redrawRate, vo
          : config.ui_msaa            ? "could not be turned off for the game"
                                      : "off");
     if (!two_step && two_step_used_this_run)
-      LOGW("video", "the two-step decoder was used earlier since VitaMoon started: its settings stay in the "
-           "decoder until VitaMoon is restarted, so this usual decoder may not behave as usual");
+      LOGW("video", "the two-step decoder was used earlier since VitaStream started: its settings stay in the "
+           "decoder until VitaStream is restarted, so this usual decoder may not behave as usual");
   }
 
   return VITA_VIDEO_INIT_OK;

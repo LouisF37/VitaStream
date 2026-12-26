@@ -8,7 +8,7 @@
  * TAP_MOVEMENT_THRESHOLD 20): a touch lifted within the tap time, without
  * moving more than TAP_MOVE_PX, clicks. A touch that moves further starts
  * moving the pointer at once, without waiting for the tap time to pass; one
- * that stays still longer than the tap time moves it too. VitaMoon used to
+ * that stays still longer than the tap time moves it too. VitaStream used to
  * count only the time (100 ms, too short for many taps) and never the
  * movement, so a swipe could not move the pointer before 100 ms. */
 

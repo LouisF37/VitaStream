@@ -29,7 +29,7 @@ bool net_resolve_ipv4_abortable(const char *host, char *out, size_t n, volatile 
     snprintf(out, n, "%s", host);
     return true;
   }
-  int rid = sceNetResolverCreate("vitamoon_dns", NULL, 0);
+  int rid = sceNetResolverCreate("vitastream_dns", NULL, 0);
   if (rid < 0) {
     LOGW("net", "no name resolver (0x%08X): %s not looked up", (unsigned int)rid, host);
     return false;

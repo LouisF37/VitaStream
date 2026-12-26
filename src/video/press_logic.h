@@ -67,7 +67,7 @@
 typedef struct {
   uint32_t seq;        /* press number, from 1 */
   uint64_t read_us;    /* the controller sample that holds the press was read */
-  uint64_t sent_us;    /* VitaMoon handed it to moonlight-common-c */
+  uint64_t sent_us;    /* VitaStream handed it to moonlight-common-c */
   bool inburst;        /* sent while a burst was running */
 } press_t;
 

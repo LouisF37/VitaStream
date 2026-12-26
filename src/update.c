@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * New versions of VitaMoon; see update.h.
+ * New versions of VitaStream; see update.h.
  */
 #include "update.h"
 #include "app_info.h"
@@ -29,7 +29,7 @@
 /* The tests put a folder and a server of their own in the place of these. */
 #ifndef UPDATE_APP
 #define UPDATE_APP    "ux0:app/" APP_TITLE_ID
-#define UPDATE_API    "https://api.github.com/repos/LouisF37/VitaMoon/releases"
+#define UPDATE_API    "https://api.github.com/repos/" APP_REPOSITORY "/releases"
 #define UPDATE_ROOTS  ASSET_PREFIX "roots.pem"
 #define UPDATE_BY     "https"
 #endif
@@ -49,7 +49,7 @@ static void data_path(char *out, size_t n, const char *file) {
 /* update/<version>.vpk */
 static void package_path(char *out, size_t n, const char *version_text) {
   char file[80];
-  snprintf(file, sizeof(file), "update/VitaMoon-%.31s.vpk", version_text);
+  snprintf(file, sizeof(file), "update/VitaStream-%.31s.vpk", version_text);
   data_path(out, n, file);
 }
 
@@ -88,13 +88,13 @@ static int stop_asked(void *user, curl_off_t a, curl_off_t b, curl_off_t c, curl
 }
 
 /* What every request has: the certificate checked against the authorities that
- * come with VitaMoon, encryption all the way, an end when nothing comes. */
+ * come with VitaStream, encryption all the way, an end when nothing comes. */
 static CURL *request(const char *url, const volatile bool *stop) {
   CURL *curl = curl_easy_init();
   if (!curl)
     return NULL;
   curl_easy_setopt(curl, CURLOPT_URL, url);
-  curl_easy_setopt(curl, CURLOPT_USERAGENT, "VitaMoon");
+  curl_easy_setopt(curl, CURLOPT_USERAGENT, "VitaStream");
   curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
   curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
   curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
@@ -113,7 +113,7 @@ static CURL *request(const char *url, const volatile bool *stop) {
   return curl;
 }
 
-/* An authority that GitHub may use one day and VitaMoon does not know: the
+/* An authority that GitHub may use one day and VitaStream does not know: the
  * list of the Vita is tried then. The check itself is never left out. */
 static CURLcode perform(CURL *curl) {
   CURLcode ret = curl_easy_perform(curl);
@@ -328,7 +328,7 @@ static bool room_for(uint32_t package) {
   return left > (uint64_t)package * 4;
 }
 
-/* The package on the card is VitaMoon's. */
+/* The package on the card is VitaStream's. */
 static bool package_good(const char *path) {
   static vpk v;
   char title[16] = "";

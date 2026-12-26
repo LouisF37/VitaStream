@@ -14,6 +14,7 @@
 #include "text_cover.h"
 #include "title_font_cover.h"
 #include "stars.h"
+#include "waves.h"
 #include "twinkle.h"
 #include "orbit.h"
 #include "../config.h"
@@ -91,7 +92,7 @@ static float g_alpha = 1.0f;
 
 /* Each theme: its name, its background picture (assets/bg_<slug>.png, drawn by
  * tools/make_background.py from the same sky colours) and its colours. The idea
- * of a few colour presets comes from VitaRPS5; these palettes are VitaMoon's own,
+ * of a few colour presets comes from VitaRPS5; these palettes are VitaStream's own,
  * named after the sky. */
 typedef struct {
   const char *name;
@@ -100,10 +101,11 @@ typedef struct {
 } theme_def;
 
 _Static_assert(THEME_COUNT == CONFIG_THEME_COUNT, "config.c clamps the theme with CONFIG_THEME_COUNT");
+_Static_assert(WAVES_COLORS == CONFIG_THEME_COLORS, "config.c clamps their colour with CONFIG_THEME_COLORS");
 _Static_assert(THEME_ECLIPSE == CONFIG_THEME_DEFAULT, "config.c starts on Eclipse with CONFIG_THEME_DEFAULT");
 
 #define C(r, g, b) RGBA8(r, g, b, 0xFF)
-static const theme_def k_themes[THEME_COUNT] = {
+static const theme_def k_themes[THEME_LUNAR] = {
   [THEME_NIGHT] = {N_("Night"), "night", {
     C(0xDD, 0xE3, 0xF0), C(0xB3, 0xBD, 0xD2), C(109, 180, 255), C(160, 205, 255),
     C(2, 5, 14), RGBA8(6, 12, 28, 200), C(6, 32, 74), C(36, 95, 156)}},
@@ -129,16 +131,44 @@ unsigned int theme_alpha(unsigned int color, unsigned int alpha) {
   return (color & 0x00FFFFFFu) | ((alpha & 0xFFu) << 24);
 }
 
-const char *theme_name(int index) {
-  return index >= 0 && index < THEME_COUNT ? k_themes[index].name : "";
+bool theme_is_lunar(int index) {
+  return index < THEME_LUNAR;
 }
 
-/* VitaMoon's mark (tools/art/make_brand.py), left of the name in the top bar. */
+const char *theme_name(int index) {
+  switch (index) {
+    case THEME_LIGHT: return N_("Light thread");
+    case THEME_WAVES: return N_("Waves");
+    default: return index >= 0 && index < THEME_LUNAR ? k_themes[index].name : "";
+  }
+}
+
+/* A background that is being replaced: called from the settings screen in the middle
+ * of a frame that has already drawn it. Freeing it then, or waiting for the GPU with
+ * the frame still open, froze the Vita: it goes at the end of the frame. False when
+ * too many wait, which cannot come from the menus. */
+static bool retire_background(void) {
+  if (!background)
+    return true;
+  if (retired_count == RETIRED_MAX)
+    return false;
+  retired[retired_count++] = background;
+  background = NULL;
+  return true;
+}
+
+/* VitaStream's mark (tools/art/make_brand.py), left of the name in the top bar. */
 static vita2d_texture *logo_mark;
 
 void theme_select(int index) {
   if (index < 0 || index >= THEME_COUNT)
     index = THEME_NIGHT;
+  if (!theme_is_lunar(index)) {
+    waves_palette(config.theme_color, &th_pal);
+    current_theme = index;
+    retire_background();   /* drawn from its vertices, without a picture */
+    return;
+  }
   th_pal = k_themes[index].pal;
   bool sky = config.sky_speed != SKY_STILL;
   if (index == current_theme && background && sky == background_asked)
@@ -159,17 +189,9 @@ void theme_select(int index) {
   }
   if (!picture)
     return;   /* keep the previous picture, or the plain gradient */
-  if (background) {
-    /* Called from the settings screen in the middle of a frame that has
-     * already drawn the old picture: freeing it now, or waiting for the GPU
-     * with the frame still open, froze the Vita. It goes at the end of the
-     * frame. More than RETIRED_MAX changes in one frame cannot come from the
-     * menus; if they did, the new picture (not drawn yet) is dropped instead. */
-    if (retired_count == RETIRED_MAX) {
-      vita2d_free_texture(picture);
-      return;
-    }
-    retired[retired_count++] = background;
+  if (!retire_background()) {
+    vita2d_free_texture(picture);   /* not drawn yet */
+    return;
   }
   background = picture;
   background_sky = got_sky;
@@ -474,9 +496,9 @@ int theme_wrap(int size, const char *text, int max_w, char lines[][256], int max
 
 /* ---------------- shapes ---------------- */
 
-_Static_assert(sizeof(k_theme_star_count) / sizeof(k_theme_star_count[0]) == THEME_COUNT,
+_Static_assert(sizeof(k_theme_star_count) / sizeof(k_theme_star_count[0]) == THEME_LUNAR,
                "stars.h has one list per theme (tools/make_background.py --stars)");
-_Static_assert(sizeof(k_theme_orbit_count) / sizeof(k_theme_orbit_count[0]) == THEME_COUNT,
+_Static_assert(sizeof(k_theme_orbit_count) / sizeof(k_theme_orbit_count[0]) == THEME_LUNAR,
                "stars.h has one turning sky per theme (tools/make_background.py --stars)");
 
 /* A soft white dot, made once: drawn over the stars of the picture to make them
@@ -507,7 +529,7 @@ static void make_star_dot(void) {
 static void draw_dot(float x, float y, float spread, float alpha, unsigned int rgb);
 
 static void draw_stars(void) {
-  if (!config.twinkle_stars || !background || !star_dot || current_theme < 0 || current_theme >= THEME_COUNT)
+  if (!config.twinkle_stars || !background || !star_dot || current_theme < 0 || current_theme >= THEME_LUNAR)
     return;
   SceUInt64 now = sceKernelGetProcessTimeWide();
   const bg_star *stars = k_theme_stars[current_theme];
@@ -536,7 +558,7 @@ static void draw_dot(float x, float y, float spread, float alpha, unsigned int r
  * on, adds the same brightening as over the still stars. */
 #define ORBIT_TWINKLE_SEED 4096u   /* other moments than the still stars' */
 static void draw_orbit(void) {
-  if (!star_dot || current_theme < 0 || current_theme >= THEME_COUNT)
+  if (!star_dot || current_theme < 0 || current_theme >= THEME_LUNAR)
     return;
   /* the angle moves on from where it was: changing the speed or the
    * direction does not make the stars jump */
@@ -562,7 +584,10 @@ static void draw_orbit(void) {
 }
 
 void theme_draw_background(void) {
-  if (background) {
+  if (current_theme >= THEME_LUNAR) {
+    waves_draw(current_theme == THEME_LIGHT ? WAVES_LIGHT : WAVES_VITARPS5, config.theme_color,
+               config.sky_speed != SKY_STILL);
+  } else if (background) {
     vita2d_draw_texture(background, 0, 0);
     if (background_sky)
       draw_orbit();

@@ -9,9 +9,10 @@
  * Visual theme shared by every screen: a lunar sky behind the menus, Inter for
  * the text and Poppins (the logo's typeface) for the titles, thin dividers,
  * rounded focus highlight, outlined PlayStation symbols on the hint row. The
- * idea of colour themes comes from VitaRPS5. Five colour themes (Settings >
- * General > Theme) change the background and the colours below that follow
- * the theme; the others are the same in every theme.
+ * idea of colour themes comes from VitaRPS5. Seven themes (Settings > Look >
+ * Theme), five skies of VitaMoon and the two backgrounds of VitaPlay, change the
+ * background and the colours below that follow the theme; the others are the
+ * same in every theme.
  *
  * Everything is drawn on one grid (see the TH_* layout constants) so that
  * screens line up with each other, and all text goes through theme_text*():
@@ -25,7 +26,12 @@
 #include <psp2/types.h>
 
 /* ---- colour themes ---- */
-enum { THEME_NIGHT, THEME_DAWN, THEME_AURORA, THEME_TWILIGHT, THEME_ECLIPSE, THEME_COUNT };
+/* VitaMoon's five skies, each with its picture and its stars, then the two
+ * backgrounds of VitaPlay (waves.h), whose colour is a setting of its own. */
+enum {
+  THEME_NIGHT, THEME_DAWN, THEME_AURORA, THEME_TWILIGHT, THEME_ECLIPSE, THEME_LUNAR,
+  THEME_LIGHT = THEME_LUNAR, THEME_WAVES, THEME_COUNT
+};
 
 /* The colours that follow the theme (vita2d RGBA8). */
 typedef struct {
@@ -45,6 +51,8 @@ void theme_ellipsize(int size, const char *text, int max_w, char *out, int outle
 /* Frees what theme_select() replaced; ui_end() calls it once the GPU has
  * finished the frame. */
 void theme_end_frame(void);
+/* One of VitaMoon's skies: with stars, and colours of its own. */
+bool theme_is_lunar(int index);
 /* English name of a theme, to translate with tr(). */
 const char *theme_name(int index);
 /* The same colour with another opacity (0-255). */

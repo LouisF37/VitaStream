@@ -15,25 +15,29 @@
 #include "pcs.h"
 #include "play.h"
 #include "preview_hooks.h"
+#include "ps5_ui.h"
 #include "settings.h"
 #include "splash.h"
+#include "../check_dir.h"
 #include "../config.h"
 #include "../i18n.h"
 #include "../log.h"
 #include "../update.h"
 
 #include <psp2/ctrl.h>
+#include <psp2/kernel/processmgr.h>
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-static const section *const k_sections[SECTION_COUNT] = {&section_games, &section_pcs, &section_sessions, &section_settings,
-                                                          &section_help};
+static const section *const k_sections[SECTION_COUNT] = {&section_games,    &section_pcs,      &section_ps5,
+                                                          &section_sessions, &section_settings, &section_help};
 #define MENU_QUIT SECTION_COUNT
-static const char *const k_icons[SECTION_COUNT + 1] = {ICON_GAMEPAD, ICON_DESKTOP, ICON_HISTORY, ICON_COG, ICON_HELP,
-                                                        ICON_POWER};
-static const char *const k_names[SECTION_COUNT + 1] = {N_("Games"), N_("PC"), N_("Sessions"), N_("Settings"), N_("Help"),
-                                                        N_("Quit")};
+static const char *const k_icons[SECTION_COUNT + 1] = {ICON_GAMEPAD, ICON_DESKTOP, ICON_CONSOLE, ICON_HISTORY,
+                                                       ICON_COG, ICON_HELP, ICON_POWER};
+static const char *const k_names[SECTION_COUNT + 1] = {N_("Games"), N_("PC"), "PS5", N_("Sessions"), N_("Settings"),
+                                                       N_("Help"), N_("Quit")};
 
 static int at = SECTION_GAMES;       /* the entry of the menu; the section shown, except on Quit */
 static bool inside = true;           /* the selection is in the section */
@@ -63,8 +67,8 @@ static void draw_menu(bool on) {
 
 static void draw_quit(void) {
   kit_title(tr("Quit"));
-  const char *text = play_paused() ? tr("VitaMoon closes. The game stays open on the PC: you will find it where you left it.")
-                                   : tr("VitaMoon closes.");
+  const char *text = play_paused() ? tr("VitaStream closes. The game stays open on the PC: you will find it where you left it.")
+                                   : tr("VitaStream closes.");
   kit_text(K_X, 128, TS_BODY, TH_TEXT2, text, 520, 3, 26);
 }
 
@@ -133,6 +137,7 @@ static void quit(void) {
   gui_perf_page(NULL);
   games_update_stop();
   play_leave();
+  ps5_stop();
   exit(0);
 }
 
@@ -177,15 +182,89 @@ static void act(const kit_input *in) {
   }
 }
 
+/* Where a first start took its settings from; the two apps are left as they were. */
+static void say_imported(void) {
+  const ps5_import from = ps5_imported();
+  if (!check_dir_migrated_from() && from == PS5_IMPORT_NONE)
+    return;
+  const char *app = from == PS5_IMPORT_VITARPS5 ? "VitaRPS5" : "VitaPlay";
+  char text[320];
+  if (from == PS5_IMPORT_NONE)
+    snprintf(text, sizeof(text), "%s", tr("Your PCs, your games and your settings come from VitaMoon, which stays as it was."));
+  else if (!check_dir_migrated_from())
+    snprintf(text, sizeof(text), tr("Your consoles and their settings come from %s, which stays as it was."), app);
+  else
+    snprintf(text, sizeof(text), tr("Your PCs and your games come from VitaMoon, your consoles from %s. Both stay as they were."), app);
+  const char *const close[] = {tr("Close")};
+  kit_message(MSG_INFO, tr("You will find everything here"), text, close, 1, 0);
+}
+
+/* The app closed in the middle of a PS5 game with options on trial: they may be why. */
+static void say_stopped(void) {
+  if (!ps5_stopped_with_tests())
+    return;
+  if (kit_ask(tr("The last PS5 game was cut short"),
+              tr("VitaStream closed during it, and options on trial were on. Go back to the usual values?"), tr("Usual values"), false))
+    ps5_tests_usual();
+}
+
+/* Nothing is paired yet: which of the two first? Both can be added later. */
+static void first_launch(void) {
+  const ps5_console *all;
+  if (games_pc() || ps5_list(&all) > 0)
+    return;
+  const char *const buttons[] = {tr("Later"), tr("A PC"), tr("A PS5")};
+  switch (kit_message(MSG_QUESTION, tr("What do you want to play on first?"),
+                      tr("VitaStream shows the games of a PC with Sunshine, and those of a PS5 or a PS4. You can add the other one later, in its section."),
+                      buttons, 3, 2)) {
+    case 1: add_pc(); break;
+    case 2: ps5_add(NULL); break;
+    default: break;
+  }
+}
+
+/* "Connect at launch": straight to the last PS5, once it is found; it has a few seconds
+ * for that, and any button stays in the menus. */
+#define LAUNCH_WAIT_US (4000 * 1000ULL)
+
+static void play_last_ps5(void) {
+  if (!ps5_get(PS5_SET_AT_LAUNCH) || !ps5_favourite())
+    return;
+  const SceUInt64 since = sceKernelGetProcessTimeWide();
+  LOGI("app", "connecting to the last PS5 at launch");
+  for (;;) {
+    ps5_tick();
+    const ps5_console *c = ps5_favourite();
+    bool late = sceKernelGetProcessTimeWide() - since > LAUNCH_WAIT_US;
+    if (!c || (late && (c->state == PS5_NOT_HERE || c->state == PS5_LOOKING)))
+      return;
+    if (c->here || late) {
+      uint8_t mac[PS5_MAC_LEN];
+      memcpy(mac, c->mac, sizeof(mac));
+      ps5_play(mac, PS5_ROUTE_AUTO);
+      return;
+    }
+    char text[160];
+    snprintf(text, sizeof(text), tr("Looking for %s. Any button stays here."), c->name);
+    kit_busy(text);
+    kit_input in;
+    kit_read(&in);
+    if (in.pressed || in.tap >= 0)
+      return;
+  }
+}
+
 void shell_run(void) {
   kit_set_page(draw_under);
-  if (!games_pc())
-    add_pc();   /* the first launch: the guided way in */
+  say_imported();
+  first_launch();
+  say_stopped();
   intro = splash_take_intro() && config.transitions ? 0.0f : 1.0f;
   gui_touch_reset();
   update_daily();
+  play_last_ps5();
   if (update_just_done())
-    kit_toast(tr("VitaMoon is now %s"), VERSION_TEXT);
+    kit_toast(tr("VitaStream is now %s"), VERSION_TEXT);
   for (;;) {
     if (at != MENU_QUIT) {
       if (stale) {
@@ -198,6 +277,8 @@ void shell_run(void) {
         k_sections[at]->tick();
     }
     pcs_tick();
+    if (!play_paused())
+      ps5_tick();   /* between two games: its search, its sign-in, what is left to save */
     seen = seen + 0.12f > 1.0f ? 1.0f : seen + 0.12f;
     intro = intro + 0.08f > 1.0f ? 1.0f : intro + 0.08f;
     kit_begin();

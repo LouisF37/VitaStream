@@ -282,7 +282,7 @@ static void draw_pair(void) {
     kit_step(K_X, 326 + i * 40, i + 1);
     theme_text_fit(K_X + 40, 332 + i * 40, TH_TEXT, TS_BODY, steps[i], K_W - 40);
   }
-  kit_text(K_X, 466, TS_SMALL, TH_TEXT3, tr("VitaMoon goes on by itself as soon as the PC answers."), K_W, 1, 20);
+  kit_text(K_X, 466, TS_SMALL, TH_TEXT3, tr("VitaStream goes on by itself as soon as the PC answers."), K_W, 1, 20);
   const theme_hint_item hint = {theme_cancel_glyph(), tr("Back")};
   kit_hints(&hint, 1, K_X);
 }
@@ -428,7 +428,7 @@ static void draw_test_page(bool on) {
   const conn_result *r = &testing.result;
   if (testing.running) {
     draw_page(testing.step, moon_phase((unsigned)(testing.part * 100), 100), tr("Testing the connection"),
-              tr("A few seconds: VitaMoon measures the way to the PC and back."));
+              tr("A few seconds: VitaStream measures the way to the PC and back."));
     kit_bar(K_X, 230, 400, 4, testing.part);
     const theme_hint_item hint = {theme_cancel_glyph(), tr("Cancel")};
     kit_hints(&hint, 1, K_X);

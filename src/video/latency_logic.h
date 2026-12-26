@@ -8,7 +8,7 @@
  * threads of the stream.
  *
  * The PC shows tools/latency/latency.html: black, white while the controller's
- * A button is held. VitaMoon presses A on its own (the input thread sends it),
+ * A button is held. VitaStream presses A on its own (the input thread sends it),
  * watches the centre of each decoded picture, and notes for each press:
  *   sent      the input thread sent the press to the PC
  *   rx        the first packet of the first white picture arrived

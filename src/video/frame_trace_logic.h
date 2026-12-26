@@ -12,7 +12,7 @@
  *
  * One record per video frame, kept in a ring of FT_RING frames indexed by the
  * frame number: the decode thread claims a record when the frame reaches
- * VitaMoon and fills the decoder's times, the display thread fills the
+ * VitaStream and fills the decoder's times, the display thread fills the
  * display's. The statistics thread writes each record a few seconds later
  * (FT_LAG_S), when the frame is long finished, so that the file grows a few
  * kilobytes a second instead of being written at once at the end.
@@ -57,7 +57,7 @@ typedef struct {
   /* Vita times (LiGetMicroseconds), 0 = none */
   uint64_t first;      /* first packet received */
   uint64_t assembled;  /* whole frame, queued for the decoder */
-  uint64_t submit;     /* handed to VitaMoon by the decode thread */
+  uint64_t submit;     /* handed to VitaStream by the decode thread */
   uint64_t dec_start, dec_end;   /* the decoder call that took this frame in */
   uint64_t out;        /* its picture left the decoder */
   uint64_t pick;       /* the display took it */

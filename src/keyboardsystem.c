@@ -259,7 +259,7 @@ void keyboardsystem_open_keyboard(void) {
             param.supportedLanguages = SCE_IME_LANGUAGE_SPANISH;
             break;
         case KB_LAYOUT_TEXT:
-            // The language of VitaMoon's menus, not forced: the keyboards of
+            // The language of VitaStream's menus, not forced: the keyboards of
             // the Vita's settings stay offered. Up to 1.7.0-beta.4 no language
             // was given (0), which the Vita refused with 0x80100703, "invalid
             // parameter" (log of 22 December 2026); SDL gives one too.

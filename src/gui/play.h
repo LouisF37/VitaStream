@@ -31,7 +31,7 @@ void play_note_open(int id, const char *name);
 bool play_paused(void);
 const char *play_paused_pc(void);
 unsigned play_paused_s(void);
-/* Ends the paused stream, if any, leaving its game open: before VitaMoon
+/* Ends the paused stream, if any, leaving its game open: before VitaStream
  * closes or another PC is used. */
 void play_leave(void);
 

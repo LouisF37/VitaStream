@@ -7,7 +7,7 @@
  * (at your option) any later version.
  *
  * Start-up screen: see splash.h. VitaRPS5 has the same idea (its logo, made of
- * particles, over its background while it loads); this one is VitaMoon's own:
+ * particles, over its background while it loads); this one is VitaStream's own:
  * the moon goes through its phases and ends as the mark, which takes its place
  * in the top bar.
  */

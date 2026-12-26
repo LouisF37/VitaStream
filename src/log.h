@@ -1,5 +1,5 @@
 /*
- * The app's log: <data folder>/logs/vitamoon-<YYYYMMDD-HHMMSS>.log, one file per
+ * The app's log: <data folder>/logs/vitastream-<YYYYMMDD-HHMMSS>.log, one file per
  * run of the app (log_files.h), always written.
  *
  * The normal log keeps what happens (start-up, PCs, streams and how they end,

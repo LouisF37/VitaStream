@@ -6,7 +6,7 @@
  * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
- * The page that updates VitaMoon (Help > About): what is new, the download, the
+ * The page that updates VitaStream (Help > About): what is new, the download, the
  * installation, then the new version starts. The moon waxes with it, as it does
  * when a game starts. ../update.h does the work.
  */
@@ -51,7 +51,7 @@ static const char *failure_text(void) {
     case UPDATE_CUT: return tr("The download stopped on the way. Nothing has changed on the Vita.");
     case UPDATE_DAMAGED: return tr("The file received is not the one that was published: it was thrown away. Nothing has changed on the Vita.");
     case UPDATE_NOT_WRITTEN:
-      return tr("Some files could not be put in place. Close VitaMoon and open it again: it finishes the update. If it does not open, install the file of ux0:data/vitamoon/update with VitaShell.");
+      return tr("Some files could not be put in place. Close VitaStream and open it again: it finishes the update. If it does not open, install the file of ux0:data/vitastream/update with VitaShell.");
     default: return tr("GitHub does not answer. Check that the Vita has access to the Internet.");
   }
 }
@@ -69,19 +69,19 @@ static void draw(update_state state, const buttons *b) {
   theme_topbar(NULL);
   switch (state) {
     case UPDATE_LATEST:
-      snprintf(title, sizeof(title), "%s", tr("VitaMoon is up to date"));
+      snprintf(title, sizeof(title), "%s", tr("VitaStream is up to date"));
       snprintf(sub, sizeof(sub), tr("%s is the latest version"), VERSION_TEXT);
       want = 1;
       break;
     case UPDATE_OFFERED:
     case UPDATE_READY:
-      snprintf(title, sizeof(title), "VitaMoon %s", o->version);
+      snprintf(title, sizeof(title), "VitaStream %s", o->version);
       say_megabytes(o->size, size, sizeof(size));
       snprintf(sub, sizeof(sub), tr("You have %s \xC2\xB7 %s MB to download"), VERSION_TEXT, size);
       text = o->notes;
       break;
     case UPDATE_DOWNLOADING: {
-      snprintf(title, sizeof(title), "VitaMoon %s", o->version);
+      snprintf(title, sizeof(title), "VitaStream %s", o->version);
       float part = update_progress();
       say_megabytes((uint32_t)(part * (float)o->size), done, sizeof(done));
       say_megabytes(o->size, size, sizeof(size));
@@ -90,13 +90,13 @@ static void draw(update_state state, const buttons *b) {
       break;
     }
     case UPDATE_INSTALLING:
-      snprintf(title, sizeof(title), "VitaMoon %s", o->version);
+      snprintf(title, sizeof(title), "VitaStream %s", o->version);
       snprintf(sub, sizeof(sub), "%s", tr("Installing. Do not turn the Vita off."));
       want = 0.7f + update_progress() * 0.3f;
       break;
     case UPDATE_INSTALLED:
-      snprintf(title, sizeof(title), "VitaMoon %s", o->version);
-      snprintf(sub, sizeof(sub), "%s", tr("Installed. VitaMoon opens again by itself."));
+      snprintf(title, sizeof(title), "VitaStream %s", o->version);
+      snprintf(sub, sizeof(sub), "%s", tr("Installed. VitaStream opens again by itself."));
       want = 1;
       break;
     case UPDATE_FAILED:
@@ -105,7 +105,7 @@ static void draw(update_state state, const buttons *b) {
       break;
     default:
       snprintf(title, sizeof(title), "%s", tr("Looking for a new version..."));
-      snprintf(sub, sizeof(sub), "github.com/LouisF37/VitaMoon");
+      snprintf(sub, sizeof(sub), "github.com/LouisF37/VitaStream");
       break;
   }
   shown = state == UPDATE_FAILED ? 0 : config.transitions ? shown + (want - shown) * 0.2f : want;
@@ -143,7 +143,7 @@ static buttons buttons_of(update_state state) {
 /* Whether the installation can start now; says why when it cannot. */
 static bool can_install(void) {
   if (play_paused()) {
-    kit_error(tr("A game is paused"), "%s", tr("VitaMoon closes for a moment to update. Quit the game first, then come back here."));
+    kit_error(tr("A game is paused"), "%s", tr("VitaStream closes for a moment to update. Quit the game first, then come back here."));
     return false;
   }
   if (scePowerGetBatteryLifePercent() < 10 && !scePowerIsBatteryCharging()) {
@@ -196,7 +196,7 @@ void update_screen(void) {
       games_update_stop();   /* nothing half written when the program changes */
       update_restart();
       sceShellUtilUnlock(SCE_SHELL_UTIL_LOCK_TYPE_PS_BTN);
-      kit_error(tr("The new version is installed"), "%s", tr("Close VitaMoon and open it again to use it."));
+      kit_error(tr("The new version is installed"), "%s", tr("Close VitaStream and open it again to use it."));
       break;
     }
     kit_input in;

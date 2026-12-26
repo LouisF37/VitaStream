@@ -6,6 +6,7 @@
 #include "debug.h"
 #include "config.h"
 #include "check_dir.h"
+#include "import.h"
 #include "safe_file.h"
 
 #define SCE_ERROR_ALREADY_EXISTS 0x80010011
@@ -14,32 +15,6 @@ static const char *migrated_from;
 
 const char *check_dir_migrated_from(void) {
   return migrated_from;
-}
-
-// Moves Lune's folder (1.0.0-beta.1) to VitaMoon's, once: the pairing key, the
-// known PCs, the settings, the statistics and the logs follow. Nothing is done
-// when the new folder already exists.
-static void move_old_folder(const char *old_dir, const char *new_dir) {
-  SceIoStat st;
-  if (sceIoGetstat(new_dir, &st) >= 0 || sceIoGetstat(old_dir, &st) < 0)
-    return;
-  if (sceIoRename(old_dir, new_dir) < 0)
-    return;
-  migrated_from = old_dir;
-  static const char *const files[][2] = {
-    {APP_OLD_DATA_DIR ".conf", APP_DATA_DIR ".conf"},
-    {APP_OLD_DATA_DIR ".log", APP_DATA_DIR ".log"},
-    {APP_OLD_DATA_DIR ".1.log", APP_DATA_DIR ".1.log"},
-    {APP_OLD_DATA_DIR ".2.log", APP_DATA_DIR ".2.log"},
-    {APP_OLD_DATA_DIR ".3.log", APP_DATA_DIR ".3.log"},
-    {APP_OLD_DATA_DIR ".4.log", APP_DATA_DIR ".4.log"},
-  };
-  char from[MOONLIGHT_PATH_MAX], to[MOONLIGHT_PATH_MAX];
-  for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
-    snprintf(from, sizeof(from), "%s/%s", new_dir, files[i][0]);
-    snprintf(to, sizeof(to), "%s/%s", new_dir, files[i][1]);
-    sceIoRename(from, to);
-  }
 }
 
 // Writes a one-line note next to the data folder, for the cases where it could
@@ -69,14 +44,6 @@ void check_and_create_data_dir(char *out_path, char *out_key_dir) {
   #endif
   const int count = sizeof(candidates) / sizeof(candidates[0]);
 
-  #ifdef USE_DIR_UMA0
-  move_old_folder("uma0:data/" APP_OLD_DATA_DIR, candidates[0]);
-  #else
-  move_old_folder("ux0:data/" APP_OLD_DATA_DIR, candidates[0]);
-  move_old_folder("ux0:" APP_OLD_DATA_DIR, candidates[1]);
-  move_old_folder("uma0:data/" APP_OLD_DATA_DIR, candidates[2]);
-  #endif
-
   int found = -1;
   for (int i = 0; i < count; i++) {
     int ret = sceIoMkdir(candidates[i], 0777);
@@ -88,6 +55,16 @@ void check_and_create_data_dir(char *out_path, char *out_key_dir) {
   }
 
   if (found >= 0) {
+    // VitaMoon keeps its folder in the first of the same places that works.
+    static const char *const vitamoon[] = {
+      "ux0:data/" APP_IMPORT_DATA_DIR,
+      "ux0:" APP_IMPORT_DATA_DIR,
+      "uma0:data/" APP_IMPORT_DATA_DIR,
+    };
+    for (unsigned i = 0; i < sizeof(vitamoon) / sizeof(vitamoon[0]) && !migrated_from; i++) {
+      if (import_vitamoon(vitamoon[i], candidates[found]) != 0)
+        migrated_from = vitamoon[i];
+    }
     snprintf(out_key_dir, MOONLIGHT_PATH_MAX, "%s/", candidates[found]);
     snprintf(out_path, MOONLIGHT_PATH_MAX, "%s/" APP_DATA_DIR ".conf", candidates[found]);
     if (found > 0 && strncmp(candidates[found], "uma0:", 5) == 0)

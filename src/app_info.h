@@ -6,15 +6,17 @@
  * CMakeLists.txt; docs/RELEASING.md lists both places. */
 
 /* Shown in the top bar, the logs and the statistics files. */
-#define APP_NAME "VitaMoon"
+#define APP_NAME "VitaStream"
 
 /* Folder under ux0:data (or uma0:data) holding the settings, the pairing key,
- * the known PCs, the statistics and the logs. Its own folder, so VitaMoon can
- * be installed next to Moonlight without sharing anything with it. */
-#define APP_DATA_DIR "vitamoon"
+ * the known PCs, the statistics and the logs; the PS5 engine has its own inside
+ * (ps5/vita/include/app_paths.h). */
+#define APP_DATA_DIR "vitastream"
 
-/* The app was called Lune up to 1.0.0-beta.1: its folder is moved to the new
- * one on the first start (src/check_dir.c), with the paired PCs and settings. */
-#define APP_OLD_DATA_DIR "lune"
+/* VitaMoon's folder: copied on the first start, never written (src/import.h). */
+#define APP_IMPORT_DATA_DIR "vitamoon"
+
+/* Where the versions are published, and where the app says so. */
+#define APP_REPOSITORY "LouisF37/VitaStream"
 
 #endif // APP_INFO_H

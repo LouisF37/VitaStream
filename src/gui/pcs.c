@@ -82,7 +82,7 @@ bool pcs_answers(int state) {
 /* One sentence: what stands between the user and a game. */
 static const char *state_advice(int state, const device_info_t *pc) {
   switch (state) {
-    case HOST_STATE_MOVED: return tr("It answers from a new address: VitaMoon will ask you before using it.");
+    case HOST_STATE_MOVED: return tr("It answers from a new address: VitaStream will ask you before using it.");
     case HOST_STATE_AT_HOME: return tr("It is on the same network as the Vita: choose the connection At home.");
     case HOST_STATE_NO_ADDRESS: return tr("Its Internet address is not known: play once at home, or type it in its options.");
     case HOST_STATE_AWAY_ONLY: return tr("It only answers over the Internet: choose the connection Away.");
@@ -184,7 +184,7 @@ void pcs_set_away(bool away) {
 
 void pcs_wake(const device_info_t *pc) {
   if (!pc->mac[0])
-    kit_error(tr("Its network address is not known"), "%s", tr("Start a game once while the PC is on: VitaMoon will then be able to wake it up."));
+    kit_error(tr("Its network address is not known"), "%s", tr("Start a game once while the PC is on: VitaStream will then be able to wake it up."));
   else if (wake_pc_start(pc->mac, pc->internal))
     kit_toast("%s", tr("Wake-up signal sent: the PC needs about a minute"));
   else
@@ -276,7 +276,7 @@ static void draw_card(void) {
   if (!pc) {
     theme_text_fit(x, K_TOP + 38, TH_TEXT, TS_LEAD, tr("Add a PC"), (int)w);
     kit_text(x, K_TOP + 72, TS_HINT, TH_TEXT2,
-             tr("VitaMoon finds the PCs of your network that run Sunshine, pairs with the one you choose, then tests the connection."),
+             tr("VitaStream finds the PCs of your network that run Sunshine, pairs with the one you choose, then tests the connection."),
              (int)w, 6, 24);
     return;
   }

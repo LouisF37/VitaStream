@@ -1,5 +1,5 @@
 /*
- * This file is part of VitaMoon.
+ * This file is part of VitaStream.
  *
  * The shape of the game covers: rounded corners, like the coloured tiles shown
  * until a cover is downloaded. Pure C, so the PC tests can check it.

@@ -22,6 +22,7 @@
 #include "say.h"
 #include "settings.h"
 #include "sound.h"
+#include "ps5_ui.h"
 #include "../config.h"
 #include "../i18n.h"
 #include "../log.h"
@@ -47,8 +48,12 @@
 #define GRID_TOP   138           /* the first row shown once it is scrolled away */
 
 #define ZONE_HERO  900           /* the covers are 0, 1, 2... in the order shown */
+#define ZONE_PS5   901
+#define PS5_W      232           /* the card of the PS5, beside the one of the PC's game */
+#define PS5_GAP    16
+#define AT_PS5     (-2)
 
-static int at = -1;              /* -1: the large card; else a place in the order shown */
+static int at = -1;              /* -1: the large card; AT_PS5: the one of the PS5; else a place in the order shown */
 static int top_row = -1;         /* -1: the large card shows; else the first row shown */
 static float scroll = 0;
 static bool placed = false;
@@ -83,7 +88,12 @@ static const game_entry *hero(void) {
 }
 
 static const game_entry *selected(void) {
-  return at < 0 ? hero() : shown(at);
+  return at == AT_PS5 ? NULL : at < 0 ? hero() : shown(at);
+}
+
+/* The games are there to be shown; else a few words say what is missing. */
+static bool have_games(void) {
+  return games_pc() && games()->count && hero();
 }
 
 static void enter(void) {
@@ -99,6 +109,8 @@ static void tick(void) {
   games_covers_tick();
   if (at >= games()->shown)
     at = games()->shown - 1;
+  if (at == AT_PS5 && !ps5_favourite())
+    at = -1;
 }
 
 /* ---------------- drawing ---------------- */
@@ -154,13 +166,33 @@ static const char *play_word(const game_entry *g) {
   return g->when[0] ? tr("Continue") : tr("Play");
 }
 
-static void draw_hero(const game_entry *g, float y, bool on) {
+/* The PS5 played last, whatever the PC does: one press away as well. */
+static void draw_ps5(const ps5_console *c, float x, float y, float w, bool on) {
+  const bool wide = w > PS5_W;
+  char line[200];
+  kit_panel(x, y, w, HERO_H, 14);
+  kit_icon(ICON_CONSOLE, x + 27, y + 31, ICON_SIZE, TH_ACCENT);
+  theme_text_fit(x + 48, y + 37, TH_TEXT, wide ? TS_LEAD : TS_BODY, c->name, (int)w - 62);
+  theme_circle(x + 20.5f, y + 57, 4.5f, ps5_state_color(c->state));
+  int n = snprintf(line, sizeof(line), "%s", ps5_state_text(c));
+  char last[120];
+  if (wide && n > 0 && n < (int)sizeof(line) && ps5_last_played(c->name, last, sizeof(last)))
+    snprintf(line + n, sizeof(line) - n, " \xC2\xB7 %s", last);
+  theme_text_fit(x + 34, y + 62, TH_TEXT2, TS_SMALL, line, (int)w - 48);
+  kit_button(-1, x + 16, y + 94, 38, ICON_PLAY, tr("Connect"), true, false);
+  if (y > VIEW_Y - HERO_H + 40)
+    kit_zone(ZONE_PS5, x, y, w, HERO_H);
+  if (on)
+    kit_select(x, y, w, HERO_H, 14);
+}
+
+static void draw_hero(const game_entry *g, float y, float card_w, bool on) {
   bool open = g->id == play_open_id();
-  kit_panel(K_X, y, K_W, HERO_H, 14);
+  kit_panel(K_X, y, card_w, HERO_H, 14);
   vita2d_texture *tex = games_cover(g->id);
   if (tex) {
     /* the middle of the cover behind the right half, fading into the card */
-    const float ax = K_X + 284, aw = K_W - 286, ah = HERO_H - 4;
+    const float ax = K_X + (card_w < K_W ? 200 : 284), aw = K_X + card_w - 2 - ax, ah = HERO_H - 4;
     const float part = ah / (aw * BOXART_H / BOXART_W);
     theme_rounded_texture(tex, ax, y + 2, aw, ah, 12, 0.04f, 0.42f - part / 2, 0.96f, 0.42f + part / 2,
                           RGBA8(255, 255, 255, 130));
@@ -170,7 +202,7 @@ static void draw_hero(const game_entry *g, float y, bool on) {
   if (g->favourite)
     kit_icon(ICON_STAR, K_X + 16 + 78, y + 24, ICON_STAR_SIZE, TH_ACCENT);
   const float x = K_X + 124;
-  const int w = 440;
+  const int w = card_w < K_W ? (int)card_w - 140 : 440;
   char line[200];
   bool played = g->when[0] != 0;
   theme_text_fit(x, y + 30, open ? TH_OK : TH_ACCENT, TS_SMALL,
@@ -183,14 +215,14 @@ static void draw_hero(const game_entry *g, float y, bool on) {
     else
       snprintf(line, sizeof(line), tr("Paused for %u min"), s / 60);
   } else {
-    last_played(g, true, line, sizeof(line));
+    last_played(g, card_w == K_W, line, sizeof(line));
   }
   theme_text_fit(x, y + 80, TH_TEXT3, TS_SMALL, line, w);
   kit_button(-1, x, y + 94, 38, ICON_PLAY, play_word(g), true, false);
   if (y > VIEW_Y - HERO_H + 40)
-    kit_zone(ZONE_HERO, K_X, y, K_W, HERO_H);
+    kit_zone(ZONE_HERO, K_X, y, card_w, HERO_H);
   if (on)
-    kit_select(K_X, y, K_W, HERO_H, 14);
+    kit_select(K_X, y, card_w, HERO_H, 14);
 }
 
 /* The line above the covers: the game selected, or how many there are. */
@@ -222,8 +254,12 @@ static void draw_games(bool on) {
 
   vita2d_set_clip_rectangle(K_X - 8, VIEW_Y, 960, K_BOTTOM);
   vita2d_enable_clipping();
-  if (scroll < HERO_H + 20)
-    draw_hero(hero(), HERO_Y - scroll, on && at < 0);
+  if (scroll < HERO_H + 20) {
+    const ps5_console *console = ps5_favourite();
+    draw_hero(hero(), HERO_Y - scroll, console ? K_W - PS5_W - PS5_GAP : K_W, on && at == -1);
+    if (console)
+      draw_ps5(console, K_RIGHT - PS5_W, HERO_Y - scroll, PS5_W, on && at == AT_PS5);
+  }
   for (int i = 0; i < games()->shown; i++) {
     const game_entry *g = shown(i);
     float x = K_X + (i % COLS) * COL_STEP, y = GRID_Y + (i / COLS) * ROW_STEP - scroll;
@@ -247,18 +283,40 @@ static void draw_games(bool on) {
   draw_line();
 }
 
+/* Without games to show: what is missing, and the button for it. The PS5 has its card
+ * above, when there is one; without a PC either, its own button. */
+static int low_at = 0;           /* the first or the second of the two */
+
+static int low_count(void) {
+  return ps5_favourite() || !games_pc() ? 2 : 1;
+}
+
 static void draw_welcome(bool on, const char *title, const char *text, const char *button) {
-  theme_text(K_X, 148, TH_TEXT, TS_TITLE, title);
-  kit_text(K_X, 184, TS_BODY, TH_TEXT2, text, 600, 4, 28);
-  kit_button(ZONE_HERO, K_X, 300, 40, NULL, button, true, on);
+  const ps5_console *console = ps5_favourite();
+  float y = 148;
+  if (console) {
+    draw_ps5(console, K_X, HERO_Y, K_W, on && low_at == 0);
+    y = 308;
+  }
+  theme_text(K_X, y, TH_TEXT, TS_TITLE, title);
+  float under = kit_text(K_X, y + 34, TS_BODY, TH_TEXT2, text, 620, 4, 27);
+  float at_y = console ? under + 18 : 300;
+  int w = kit_button(ZONE_HERO, K_X, at_y, 40, NULL, button, !console, on && (console ? low_at == 1 : low_at == 0));
+  if (!console && !games_pc())
+    kit_button(ZONE_PS5, K_X + w + 14, at_y, 40, NULL, tr("Add a PS5"), true, on && low_at == 1);
 }
 
 static void draw(bool on) {
   kit_title(tr("Games"));
   const device_info_t *pc = games_pc();
   if (!pc) {
-    draw_welcome(on, tr("Welcome"),
-                 tr("VitaMoon shows here the games of your PC. Add it first: it takes a minute, once."), tr("Add a PC"));
+    if (ps5_favourite())
+      draw_welcome(on, tr("And your PC?"),
+                   tr("With Sunshine on it, its games show here, beside your PS5. Adding it takes a minute, once."), tr("Add a PC"));
+    else
+      draw_welcome(on, tr("Welcome"),
+                   tr("VitaStream shows here the games of your PC, and the way to your PS5. Add one of them first: it takes a minute, once."),
+                   tr("Add a PC"));
     return;
   }
   char pill[320];
@@ -270,7 +328,7 @@ static void draw(bool on) {
   if (news) {
     int left = theme_text_width(TS_LEAD, tr("Games")) + 20;
     char text[96];
-    snprintf(text, sizeof(text), tr("VitaMoon %s is out"), news);
+    snprintf(text, sizeof(text), tr("VitaStream %s is out"), news);
     kit_tag(K_X + left, 78, text, TH_ACCENT);
   }
   if (games()->count == 0) {
@@ -279,7 +337,7 @@ static void draw(bool on) {
     snprintf(title, sizeof(title), there ? tr("Reading the games of %s...") : tr("%s does not answer"), pc->name);
     draw_welcome(on, title,
                  there ? tr("Its games show up here in a few seconds, and stay, even when it is off.")
-                       : tr("VitaMoon has not seen its games yet. Turn it on, with Sunshine running."),
+                       : tr("VitaStream has not seen its games yet. Turn it on, with Sunshine running."),
                  tr("Look again"));
     return;
   }
@@ -425,6 +483,15 @@ static void options(const game_entry *g) {
 /* True when the selection leaves for the menu. */
 static bool move(unsigned pressed) {
   int count = games()->shown;
+  bool console = ps5_favourite() != NULL;
+  if ((pressed & SCE_CTRL_LEFT) && at == AT_PS5) {
+    at = -1;
+    return false;
+  }
+  if ((pressed & SCE_CTRL_RIGHT) && at == -1 && console) {
+    at = AT_PS5;
+    return false;
+  }
   if (pressed & SCE_CTRL_LEFT) {
     if (at < 0 || at % COLS == 0)
       return true;
@@ -434,12 +501,12 @@ static bool move(unsigned pressed) {
     at++;
   if (pressed & SCE_CTRL_DOWN) {
     if (at < 0)
-      at = 0;
+      at = at != AT_PS5 ? 0 : count > COLS - 2 ? COLS - 2 : count - 1;   /* the cover under the card */
     else if (at / COLS < rows() - 1)
       at = at + COLS < count ? at + COLS : count - 1;
   }
   if (pressed & SCE_CTRL_UP)
-    at = at < 0 ? -1 : at < COLS ? -1 : at - COLS;
+    at = at < 0 ? at : at >= COLS ? at - COLS : console && at >= COLS - 2 ? AT_PS5 : -1;
   if (pressed & (SCE_CTRL_LTRIGGER | SCE_CTRL_RTRIGGER)) {   /* two rows at a time in a long list */
     int step = (pressed & SCE_CTRL_RTRIGGER) ? 2 * COLS : -2 * COLS;
     at = at < 0 ? (step > 0 ? 0 : -1) : at + step;
@@ -463,25 +530,60 @@ static void follow(void) {
     top_row = row - 1;
 }
 
-static bool act(const kit_input *in, bool first) {
+static void play_ps5(void) {
+  const ps5_console *c = ps5_favourite();
+  if (!c)
+    return;
+  uint8_t mac[PS5_MAC_LEN];
+  memcpy(mac, c->mac, sizeof(mac));
+  ps5_play(mac, PS5_ROUTE_AUTO);
+}
+
+/* The button of the page without games. */
+static void put_right(void) {
   if (!games_pc()) {
-    if (kit_confirm(in) || (in->tap == ZONE_HERO)) {
-      add_pc();
-      enter();
-    }
-    return kit_cancel(in) || (in->pressed & SCE_CTRL_LEFT);
+    add_pc();
+    enter();
+  } else if (games()->count == 0) {
+    pcs_look_again();
+  } else {
+    for (int i = 0; i < games()->count; i++)
+      games_set_hidden(games()->game[i].id, false);
   }
-  if (games()->count == 0) {
-    if (kit_confirm(in) || in->tap == ZONE_HERO)
-      pcs_look_again();
-    return kit_cancel(in) || (in->pressed & SCE_CTRL_LEFT);
+}
+
+/* The same page: the card of the PS5 above the button, or two buttons side by side. */
+static bool act_low(const kit_input *in) {
+  const bool console = ps5_favourite() != NULL;
+  const unsigned next = console ? SCE_CTRL_DOWN : SCE_CTRL_RIGHT, back = console ? SCE_CTRL_UP : SCE_CTRL_LEFT;
+  int was = low_at;
+  if ((in->pressed & back) && low_at > 0) {
+    low_at--;
+    ui_sound(SOUND_MOVE);
+    return false;
   }
-  if (!hero()) {
-    if (kit_confirm(in) || in->tap == ZONE_HERO)
-      for (int i = 0; i < games()->count; i++)
-        games_set_hidden(games()->game[i].id, false);
-    return kit_cancel(in) || (in->pressed & SCE_CTRL_LEFT);
+  if ((in->pressed & next) && low_at < low_count() - 1)
+    low_at++;
+  if (low_at >= low_count())
+    low_at = low_count() - 1;
+  if (low_at != was)
+    ui_sound(SOUND_MOVE);
+  int chosen = in->tap == ZONE_PS5 ? (console ? 0 : 1) : in->tap == ZONE_HERO ? (console ? 1 : 0) : kit_confirm(in) ? low_at : -1;
+  if (chosen >= 0) {
+    low_at = chosen;
+    if (console && chosen == 0)
+      play_ps5();
+    else if (!console && chosen == 1)
+      ps5_add(NULL);
+    else
+      put_right();
   }
+  return kit_cancel(in) || (in->pressed & SCE_CTRL_LEFT);
+}
+
+static bool act(const kit_input *in, bool first) {
+  if (!have_games())
+    return act_low(in);
   int was = at;
   if (move(in->pressed))
     return true;
@@ -489,12 +591,19 @@ static bool act(const kit_input *in, bool first) {
     ui_sound(SOUND_MOVE);
   bool open = kit_confirm(in);
   if (in->tap >= 0) {
-    int place = in->tap == ZONE_HERO ? -1 : in->tap;
+    int place = in->tap == ZONE_HERO ? -1 : in->tap == ZONE_PS5 ? AT_PS5 : in->tap;
     open = place == at && !first;
     at = place;
     ui_sound(open ? SOUND_OPEN : SOUND_MOVE);
   }
   follow();
+  if (at == AT_PS5) {
+    if (open)
+      play_ps5();
+    else if ((in->pressed & SCE_CTRL_TRIANGLE) && ps5_favourite())
+      ps5_show(ps5_favourite()->mac);   /* its options are there */
+    return kit_cancel(in);
+  }
   const game_entry *g = selected();
   if (!g)
     return kit_cancel(in);
@@ -507,10 +616,17 @@ static bool act(const kit_input *in, bool first) {
 
 static int hints(theme_hint_item *out) {
   int n = 0;
-  const game_entry *g = games_pc() && games()->count && hero() ? selected() : NULL;
-  if (g) {
-    out[n++] = (theme_hint_item){theme_confirm_glyph(), play_word(g)};
+  const bool console = ps5_favourite() != NULL;
+  if (have_games() && at == AT_PS5) {
+    out[n++] = (theme_hint_item){theme_confirm_glyph(), tr("Connect")};
+    out[n++] = (theme_hint_item){GLYPH_TRIANGLE, tr("See it in PS5")};
+  } else if (have_games() && selected()) {
+    out[n++] = (theme_hint_item){theme_confirm_glyph(), play_word(selected())};
     out[n++] = (theme_hint_item){GLYPH_TRIANGLE, tr("Options")};
+  } else if (console && low_at == 0) {
+    out[n++] = (theme_hint_item){theme_confirm_glyph(), tr("Connect")};
+  } else if (!console && low_at == 1) {
+    out[n++] = (theme_hint_item){theme_confirm_glyph(), tr("Add a PS5")};
   } else {
     out[n++] = (theme_hint_item){theme_confirm_glyph(), !games_pc() ? tr("Add a PC") : games()->count ? tr("Show them all") : tr("Look again")};
   }

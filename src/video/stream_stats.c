@@ -564,7 +564,7 @@ static const char *k_legend =
   "  reorder_saved   frames completed by late packets thanks to that wait\n"
   "  late_hidden     frames that arrived over 100 ms late, decoded but not shown\n"
   "                  (Tests (beta) > Skip late frames)\n"
-  "  aud_wait_max_us longest time between two sound packets handed to VitaMoon\n"
+  "  aud_wait_max_us longest time between two sound packets handed to VitaStream\n"
   "  host_min_us     smallest capture + encode time on the PC\n"
   "  r2p_p50_us, r2p_p95_us  median and 95th percentile of r2p over the second\n"
   "                  (upper bound of 1 ms buckets; 257000 = over 256 ms)\n"
@@ -611,7 +611,7 @@ static const char *k_legend =
   "  clock           the Vita's clock at the end of the second\n"
   "  *_avg = average over the second, *_max = maximum over the second\n"
   "When the stream is paused, a summary of the session so far is written (in case\n"
-  "VitaMoon is closed while paused); the next pause or the end of the stream\n"
+  "VitaStream is closed while paused); the next pause or the end of the stream\n"
   "replaces it, so that there is one summary. The end of this file gives\n"
   "percentiles over the whole session: half of the values are below p50, 95 %\n"
   "below p95, 99 %\n"
@@ -653,7 +653,7 @@ static const char *k_legend =
   "  host_us         capture + encode on the PC\n"
   "  pc_capture_us   capture time on the PC's clock, since the trace's first frame\n"
   "  first_us, assembled_us  first packet received; whole frame queued\n"
-  "  submit_us       handed to VitaMoon for decoding\n"
+  "  submit_us       handed to VitaStream for decoding\n"
   "  dec_start_us, dec_end_us  the decoder call that took the frame in\n"
   "  picture_us      its picture left the decoder; hold: pictures still inside then;\n"
   "                  how: 0 that call, 1 the catch-up right after, 3 a later read\n"
@@ -1449,7 +1449,7 @@ static void write_summary(const char *heading, bool at_pause) {
     }
     // Then the log of the stream, from its launch (1.7.0-rc.1): with the
     // settings above and this summary, one file says what happened.
-    write_fd(fd, "\nlog of this stream, from its launch (the whole run of VitaMoon is in logs/):\n");
+    write_fd(fd, "\nlog of this stream, from its launch (the whole run of VitaStream is in logs/):\n");
     if (log_copy_session(fd) == 0)
       write_fd(fd, "(not available here: see the log of this run in logs/)\n");
     sceIoClose(fd);
@@ -1514,14 +1514,14 @@ void stream_stats_session_end(void) {
 }
 
 /* The stream is paused (Quick menu > Pause, START + L + R): the summaries are
- * written now as well (1.7.0-beta.3), as VitaMoon is often closed from the
+ * written now as well (1.7.0-beta.3), as VitaStream is often closed from the
  * library while a stream is paused, which used to lose them. The end of the
  * stream (or the next pause) writes its summary in place of this one. */
 void stream_stats_on_pause(void) {
   if (!s_running || sess_ms < 1000)
     return;
   if (s_info_path[0])
-    write_summary("summary at the pause (in case VitaMoon is closed while paused; replaced by the whole session's "
+    write_summary("summary at the pause (in case VitaStream is closed while paused; replaced by the whole session's "
                   "at the end of the stream)", true);
   s_paused = true;
   save_played();
