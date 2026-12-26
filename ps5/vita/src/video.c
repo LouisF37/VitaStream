@@ -1376,7 +1376,7 @@ static int video_setup_avc_lib(int width, int height, SceVideodecCtrl *libCtrl,
   picture.frame.opt.rgba.alpha = use_internal ? 0xFF : 0;
   if (!t12_active && t12_used_this_run && !plan.use_internal)
     LOGW(
-        "DECODE/T12 the Internal settings sent earlier in this run stay set; restart VitaPlay for "
+        "DECODE/T12 the Internal settings sent earlier in this run stay set; restart VitaStream for "
         "a clean comparison with the usual decoder");
 
   initVideodec->hwAvc.size = sizeof(SceVideodecQueryInitInfoHwAvcdec);

@@ -1,0 +1,4 @@
+# The client of the PlayStation App, public and the same for every player: it names the
+# app that asks, never who signs in (docs/psn.md). Read by vita/CMakeLists.txt.
+CLIENT_ID=ba495a24-818c-472b-b12d-ff231c1b5745
+CLIENT_SECRET=mvaiZkRsAsI1IBkY

@@ -780,6 +780,11 @@ static void persist_migrated_config_if_needed(VitaChiakiConfig *cfg, bool migrat
 
 static LegacyImportResult legacy_import_result = LEGACY_IMPORT_NOT_RUN;
 static size_t legacy_import_bytes = 0;
+static const char *legacy_import_from = "";
+
+const char *config_legacy_import_source(void) {
+  return legacy_import_from;
+}
 
 LegacyImportResult config_legacy_import_result(size_t *bytes_out) {
   if (bytes_out)
@@ -789,11 +794,17 @@ LegacyImportResult config_legacy_import_result(size_t *bytes_out) {
 
 void config_parse(VitaChiakiConfig *cfg) {
   config_writer_init(CFG_FILENAME);
-  /* VitaPlay: on the first launch, copy the official VitaRPS5's settings file (read only) so the
+  /* On the first launch, copy the settings file of VitaPlay, else of VitaRPS5 (read only) so the
    * consoles, pairing and PSN sign-in carry over. Runs before anything reads CFG_FILENAME and
    * before config_writer_recover_backup(): the import skips itself when a backup exists. */
-  legacy_import_result = legacy_import_config(CFG_FILENAME, VITAPLAY_LEGACY_CFG_FILENAME,
-                                              config_writer_replace_file, &legacy_import_bytes);
+  static const char *const SOURCES[] = {PS5_IMPORT_VITAPLAY_CFG, PS5_IMPORT_VITARPS5_CFG};
+  for (size_t i = 0; i < sizeof(SOURCES) / sizeof(SOURCES[0]); i++) {
+    legacy_import_from = SOURCES[i];
+    legacy_import_result = legacy_import_config(CFG_FILENAME, SOURCES[i], config_writer_replace_file,
+                                                &legacy_import_bytes);
+    if (legacy_import_result != LEGACY_IMPORT_NO_SOURCE)
+      break;
+  }
   bool circle_btn_confirm_default = get_circle_btn_confirm_default();
   config_set_defaults(cfg, circle_btn_confirm_default);
 

@@ -79,21 +79,17 @@ void auto_test_run_second(uint32_t delay_ms, uint32_t shown, uint32_t target, ui
   }
 }
 
-const char *auto_test_run_text(void) {
-  static char text[64];
-  if (!s_test.running)
-    return NULL;
-  if (auto_test_over(&s_test))
-    return "Automatic test done";
-  snprintf(text, sizeof(text), "Automatic test %d of %d \xC2\xB7 %d min left", s_test.part + 1,
-           AUTO_TEST_PARTS, auto_test_minutes_left(&s_test));
-  return text;
+bool auto_test_run_now(int *option, bool *on, int *minutes_left) {
+  if (!s_test.running || auto_test_over(&s_test))
+    return false;
+  *option = s_option;
+  *on = s_set;
+  *minutes_left = auto_test_minutes_left(&s_test);
+  return true;
 }
 
-const char *auto_test_run_notice(void) {
-  return sceKernelGetProcessTimeWide() < s_notice_until_us
-             ? "Automatic test done. The result waits on Home."
-             : NULL;
+bool auto_test_run_just_ended(void) {
+  return sceKernelGetProcessTimeWide() < s_notice_until_us;
 }
 
 bool auto_test_run_take_result(int *option, AutoTestResult *result) {

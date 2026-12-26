@@ -217,8 +217,8 @@ static bool log_open_next_part(void) {
   char header[1536];
   int n = sceClibSnprintf(
       header, sizeof(header),
-      "# VitaPlay session log, format 3, part %u\n"
-      "# app=VitaPlay version=%s commit=%s branch=%s dirty=%d built=%s title=%s\n"
+      "# VitaStream PS5 session log, format 3, part %u\n"
+      "# app=VitaStream version=%s commit=%s branch=%s dirty=%d built=%s title=%s\n"
       "# launched=%04u-%02u-%02u %02u:%02u:%02u (Vita local time). Times are the process clock "
       "in microseconds.\n"
       "# Lines starting with '[' are log lines: [LEVEL] <us> text, or [CHIAKI] <us> <E|W|I|D> "

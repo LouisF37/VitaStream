@@ -538,13 +538,13 @@ static StreamStart stream_on_route(VitaChiakiHost *host, HostRoute route, const 
   if (err != 0) {
     LOGE("Error during video start: %d (0x%08x), profile=%ux%u@%u", err, (unsigned int)err,
          profile.width, profile.height, profile.max_fps);
-    host_set_hint(host, "The picture decoder did not start. Close VitaPlay and open it again.",
+    host_set_hint(host, "The picture decoder did not start. Close VitaStream and open it again.",
                   true, HINT_DURATION_CREDENTIAL_US);
     result = STREAM_START_REFUSED;
     goto cleanup;
   }
   if (!vita_h264_start()) {
-    host_set_hint(host, "Not enough memory for the picture. Close VitaPlay and open it again.",
+    host_set_hint(host, "Not enough memory for the picture. Close VitaStream and open it again.",
                   true, HINT_DURATION_CREDENTIAL_US);
     result = STREAM_START_REFUSED;
     goto cleanup;
@@ -634,7 +634,7 @@ static StreamStart stream_on_route(VitaChiakiHost *host, HostRoute route, const 
   err = chiaki_thread_create(&context.stream.input_thread, host_input_thread_func, &context.stream);
   if (err != CHIAKI_ERR_SUCCESS) {
     LOGE("Failed to create input thread");
-    host_set_hint(host, "The controls did not start. Close VitaPlay and open it again.", true,
+    host_set_hint(host, "The controls did not start. Close VitaStream and open it again.", true,
                   HINT_DURATION_CREDENTIAL_US);
     request_stream_stop("no input thread");
   }

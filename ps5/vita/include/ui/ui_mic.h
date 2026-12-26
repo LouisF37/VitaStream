@@ -21,9 +21,6 @@
 #include "mic.h"
 #include "mic_touch.h"
 
-/** Bakes the mic icons once. Call after vita2d is initialised. */
-void ui_mic_init(void);
-
 /** A stream is starting: forget the previous stream's label, failure and animation. */
 void ui_mic_on_stream_start(void);
 
@@ -38,8 +35,9 @@ void ui_mic_request_toggle(MicSource source);
  * publishes the touch area for the input thread. */
 void ui_mic_tick(void);
 
-/** UI thread, from the stream overlay: draws the control or the "Mic unavailable" pill. */
-void ui_mic_draw(void);
+/** UI thread, from the stream overlay: how long ago the button was touched, -1 when its label has
+ * gone, and how long ago the microphone failed, -1 when it did not. */
+void ui_mic_look(int *label_ms, int *failed_ms);
 
 /** Input thread: the control now on screen (MIC_TOUCH_MODE_NONE when there is none). */
 MicTouchMode ui_mic_touch_mode(void);

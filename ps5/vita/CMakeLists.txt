@@ -1,422 +1,71 @@
+# The PS5 engine of VitaStream: VitaPlay's engine, chiaki and the libraries only they
+# use, joined into one object file (ps5_engine.o) for the app at the root of the
+# repository to link.
+#
+# One object, and everything in it local but the calls of ../api/ps5_engine.h, because
+# the two engines come from two apps: both have a config_parse(), a decoder_info, an
+# h264bitstream, and the PS5 one needs its own curl (the SDK's fails on PlayStation's
+# servers) while the PC one uses the SDK's. What both share is left for the last link:
+# vita2d, OpenSSL, Opus, zlib, pthread, libc and the system's calls.
+
 include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
 
-# Build target name (the .elf/.self/.vpk file names that tools/build.sh looks for). The name shown
-# under the icon is VITA_DISPLAY_NAME.
-set(VITA_APP_NAME "VitaRPS5")
-# VitaPlay installs next to the official VitaRPS5 (VRPS50001): its own title ID and data folder
-# (vita/include/app_paths.h). Do not change the title ID: a new one is a new app on the Vita.
-set(VITA_DISPLAY_NAME "VitaPlay")
-set(VITA_TITLEID  "VPLY00001")
-# NN.NN app version for param.sfo. tools/build.sh always passes -DVITA_VERSION;
-# the default only applies to a bare cmake run.
-if(NOT VITA_VERSION)
-    set(VITA_VERSION "00.06")
-endif()
+file(GLOB ENGINE_SOURCES CONFIGURE_DEPENDS src/*.c src/ui/*.c src/bridge/*.c)
 
-add_executable(${VITA_APP_NAME}.elf
-    src/config.c
-    src/config_writer.c
-    src/config_migration.c
-    src/config_values.c
-    src/config_hosts.c
-    src/room_icons.c
-    src/ui/ui_room_icons.c
-    src/ui/ui_asset_preload.c
-    src/context.c
-    src/discovery.c
-    src/discovery_host.c
-    src/discovery_probe.c
-    src/ip_address.c
-    src/main.c
-    src/ui.c
-    src/util.c
-    src/host.c
-    src/host_input.c
-    src/ctrl_wake.c
-    src/front_touch_zone.c
-    src/touchpad_gesture.c
-    src/motion_frame.c
-    src/host_disconnect.c
-    src/host_feedback.c
-    src/host_callbacks.c
-    src/host_lifecycle.c
-    src/mic.c
-    src/mic_frame.c
-    src/mic_touch.c
-    src/mic_decide.c
-    src/input_combos.c
-    src/host_loss_profile.c
-    src/host_metrics.c
-    src/host_quit.c
-    src/host_registration.c
-    src/host_registration_result.c
-    src/psn_account_id.c
-    src/host_recovery.c
-    src/host_storage.c
-    src/psn_auth.c
-    src/json_string.c
-    src/console_book.c
-    src/host_route.c
-    src/launch_request.c
-    src/log_page.c
-    src/log_server.c
-    src/repeat_detect.c
-    src/auto_test.c
-    src/auto_test_run.c
-    src/stream_marker.c
-    src/test_options.c
-    src/vita_clocks.c
-    src/route_plan.c
-    src/stream_alert.c
-    src/stream_keyboard.c
-    src/stream_profile.c
-    src/update_check.c
-    src/update_info.c
-    src/vita_battery.c
-    src/vita_radio.c
-    src/psn_auth_rules.c
-    src/latency_policy.c
-    src/vita_dns.c
-    src/psn_remote.c
-    src/psn_background_refresh.c
-    src/token_crypto.c
-    src/controller.c
-    src/controller_metadata.c
-    src/video.c
-    src/press_meter.c
-    src/net_rtt.c
-    src/press_measure.c
-    src/session_history.c
-    src/recv_probe.c
-    src/sps_probe.c
-    src/sps_rewrite.c
-    src/video_overlay.c
-    src/audio.c
-    src/audio_light.c
-    src/pcm_convert.c
-    src/audio_queue.c
-    src/logging.c
-    src/slog.c
-    src/legacy_import.c
-    src/decode_ring.c
-
-    # UI modules (Phase 2, 3, 4, 5, 6 & 7 refactoring)
-    src/ui/ui_graphics.c
-    src/ui/ui_animation.c
-    src/ui/ui_input.c
-    src/ui/ui_state.c
-    src/ui/ui_components.c
-    src/ui/ui_console_cards.c
-    src/ui/ui_screens.c
-    src/ui/ui_qr.c
-    src/ui/ui_controller_diagram.c
-    src/ui/ui_text.c
-    src/ui/ui_component.c
-    src/ui/ui_console_status.c
-    src/ui/ui_result_copy.c
-    src/ui/ui_connect_failure.c
-    src/ui/ui_console_rows.c
-    src/ui/ui_home.c
-    src/ui/ui_keyboard.c
-    src/ui/ui_log_share.c
-    src/ui/ui_passcode.c
-    src/ui/ui_home_notice.c
-    src/ui/ui_update.c
-    src/ui/ui_kit.c
-    src/ui/ui_text_wrap.c
-    src/ui/ui_value_labels.c
-    src/ui/ui_background.c
-    src/ui/ui_bg_scenes.c
-    src/ui/home_nav.c
-    src/ui/ui_sound.c
-    src/ui/ui_sound_synth.c
-    src/ui/ui_theme.c
-    src/ui/ui_shapes.c
-    src/ui/ui_pill.c
-    src/ui/ui_mic.c
-    src/ui/ui_stream_stats.c
-    src/ui/ui_top_bar.c
-    src/ui/ui_wifi_level.c
-    src/ui/ui_hint_row.c
-    src/ui/ui_chrome_layout.c
-    src/ui/ui_bake.c
-    src/ui/ui_type_logo.c
-    src/ui/ui_page_frame.c
-    src/ui/ui_spinner.c
-    src/ui/ui_splash.c
-    src/ui/ui_splash_anim.c
-    src/ui/ui_splash_timeline.c
-    src/ui/ui_text_button.c
-    src/ui/ui_connecting_flow.c
-    src/ui/ui_connecting.c
-    src/ui/ui_gesture.c
-    src/ui/ui_zone_select.c
-    src/ui/ui_zone_grid.c
-    src/ui/ui_scroll_indicator.c
-    src/ui/ui_settings_actions.c
-    src/ui/ui_settings.c
-    src/ui/ui_profile_account.c
-    src/ui/ui_profile_login.c
-    src/ui/ui_qr_panel.c
-    src/ui/ui_utf16.c
-    src/ui/ui_toast.c
-    src/ui/ui_reconnecting.c
-    src/ui/ui_downsample.c
-    src/ui/ui_freeze.c
-    src/ui/ui_popup.c
-    src/ui/ui_list_popup.c
-    src/ui/ui_result_popup.c
-    src/ui/ui_pair_hosts.c
-    src/ui/ui_pair_ip.c
-    src/ui/ui_pin.c
-    src/ui/ui_pin_field.c
-    src/ui/ui_pin_digits.c
-    src/ui/ui_options_column.c
-    src/ui/ui_home_options.c
-    src/ui/ui_chevron.c
-    src/ui/ui_arrow.c
-    src/ui/ui_controller_page.c
-    src/ui/ui_controller_mapping.c
-    src/ui/ui_controller_zones.c
-    src/ui/ui_controller_rules.c
-    src/ui/ui_controller_model.c
-
+add_library(ps5-vita STATIC
+    ${ENGINE_SOURCES}
     third_party/tomlc99/toml.c
     third_party/h264-bitstream/h264_nal.c
-	third_party/h264-bitstream/h264_sei.c
-	third_party/h264-bitstream/h264_stream.c
-    third_party/qrcodegen/qrcodegen.c
+    third_party/h264-bitstream/h264_sei.c
+    third_party/h264-bitstream/h264_stream.c
+    ../third-party/vita-stubs/posix_stubs.c
 )
-
-if(CHIAKI_ENABLE_VITA_HOLEPUNCH)
-    target_sources(${VITA_APP_NAME}.elf PRIVATE
-        ../third-party/vita-stubs/posix_stubs.c)
-endif()
-
-# VitaRPS5: vendored libvita2d sources with LINEAR atlas filter patch.
-# These object files are linked directly so they shadow vita2d_font.o, texture_atlas.o and (VitaPlay
-# 0.1.31: smoothing can be turned off for the stream's pictures) vita2d.o inside the system -lvita2d archive. All other vita2d
-# symbols still come from -lvita2d below.
-target_sources(${VITA_APP_NAME}.elf PRIVATE
-    ../third-party/libvita2d/vita2d_font.c
-    ../third-party/libvita2d/texture_atlas.c
-    ../third-party/libvita2d/vita2d.c
-)
-
-# Logging configuration is controlled via environment files (.env.prod, .env.testing)
-# and passed to CMake via build.sh. No hardcoded defaults here to avoid redefinition warnings.
-
-target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC
-    CHIAKI_VERSION="${CHIAKI_VERSION}"
-)
-if(DEFINED VITARPS5_DEFAULT_LOG_PROFILE)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_DEFAULT_LOG_PROFILE=${VITARPS5_DEFAULT_LOG_PROFILE})
-endif()
-if(DEFINED VITARPS5_LOGGING_DEFAULT_ENABLED)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_LOGGING_DEFAULT_ENABLED=${VITARPS5_LOGGING_DEFAULT_ENABLED})
-endif()
-if(DEFINED VITARPS5_LOGGING_DEFAULT_FORCE_ERRORS)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_LOGGING_DEFAULT_FORCE_ERRORS=${VITARPS5_LOGGING_DEFAULT_FORCE_ERRORS})
-endif()
-if(DEFINED VITARPS5_FORCE_LOGGING)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_FORCE_LOGGING=${VITARPS5_FORCE_LOGGING})
-endif()
-if(DEFINED VITARPS5_LOGGING_DEFAULT_QUEUE_DEPTH)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_LOGGING_DEFAULT_QUEUE_DEPTH=${VITARPS5_LOGGING_DEFAULT_QUEUE_DEPTH})
-endif()
-if(DEFINED VITARPS5_LOGGING_DEFAULT_PATH)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_LOGGING_DEFAULT_PATH="${VITARPS5_LOGGING_DEFAULT_PATH}")
-endif()
-if(DEFINED VITARPS5_BUILD_GIT_COMMIT)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_BUILD_GIT_COMMIT="${VITARPS5_BUILD_GIT_COMMIT}")
-endif()
-if(DEFINED VITARPS5_BUILD_GIT_BRANCH)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_BUILD_GIT_BRANCH="${VITARPS5_BUILD_GIT_BRANCH}")
-endif()
-if(DEFINED VITARPS5_BUILD_GIT_DIRTY)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_BUILD_GIT_DIRTY=${VITARPS5_BUILD_GIT_DIRTY})
-endif()
-if(DEFINED VITARPS5_BUILD_TIMESTAMP)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_BUILD_TIMESTAMP="${VITARPS5_BUILD_TIMESTAMP}")
-endif()
-if(DEFINED VITARPS5_PSN_OAUTH_DEVICE_CODE_URL)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_DEVICE_CODE_URL="${VITARPS5_PSN_OAUTH_DEVICE_CODE_URL}")
-endif()
-if(DEFINED VITARPS5_PSN_OAUTH_AUTHORIZE_URL)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_AUTHORIZE_URL="${VITARPS5_PSN_OAUTH_AUTHORIZE_URL}")
-endif()
-if(DEFINED VITARPS5_PSN_OAUTH_TOKEN_URL)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_TOKEN_URL="${VITARPS5_PSN_OAUTH_TOKEN_URL}")
-endif()
-if(NOT DEFINED VITARPS5_PSN_OAUTH_CLIENT_ID OR "${VITARPS5_PSN_OAUTH_CLIENT_ID}" STREQUAL "")
-    message(FATAL_ERROR "VITARPS5_PSN_OAUTH_CLIENT_ID is required. Provide via .env.prod or .env.testing.")
-endif()
-if(NOT DEFINED VITARPS5_PSN_OAUTH_CLIENT_SECRET OR "${VITARPS5_PSN_OAUTH_CLIENT_SECRET}" STREQUAL "")
-    message(FATAL_ERROR "VITARPS5_PSN_OAUTH_CLIENT_SECRET is required. Provide via .env.prod or .env.testing.")
-endif()
-target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_CLIENT_ID="${VITARPS5_PSN_OAUTH_CLIENT_ID}")
-target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_CLIENT_SECRET="${VITARPS5_PSN_OAUTH_CLIENT_SECRET}")
-if(DEFINED VITARPS5_PSN_OAUTH_SCOPE)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_SCOPE="${VITARPS5_PSN_OAUTH_SCOPE}")
-endif()
-if(DEFINED VITARPS5_PSN_OAUTH_REDIRECT_URI)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_PSN_OAUTH_REDIRECT_URI="${VITARPS5_PSN_OAUTH_REDIRECT_URI}")
-endif()
-
-if(DEFINED VITARPS5_DEBUG_MENU)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_DEBUG_MENU=${VITARPS5_DEBUG_MENU})
-endif()
-
-# GH #275: debug-only stream tools (resync widget). tools/build.sh always passes an explicit 0/1.
-if(DEFINED VITARPS5_DEBUG_TOOLS)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_DEBUG_TOOLS=${VITARPS5_DEBUG_TOOLS})
-    if(VITARPS5_DEBUG_TOOLS)
-        target_sources(${VITA_APP_NAME}.elf PRIVATE src/debug_tools.c src/debug_input_panel.c src/input_test_click.c src/ui/ui_draw_stats.c)
-        # Ticket #300: count every sceGxmDraw (ui_draw_stats.c). Testing builds only.
-        target_link_options(${VITA_APP_NAME}.elf PRIVATE -Wl,--wrap=sceGxmDraw)
-    endif()
-endif()
-
-# Security: Control whether runtime TOML can override compiled logging settings
-if(DEFINED VITARPS5_ALLOW_RUNTIME_LOGGING_CONFIG)
-    target_compile_definitions(${VITA_APP_NAME}.elf PUBLIC VITARPS5_ALLOW_RUNTIME_LOGGING_CONFIG=${VITARPS5_ALLOW_RUNTIME_LOGGING_CONFIG})
-endif()
-
-target_include_directories(${VITA_APP_NAME}.elf PRIVATE
+target_include_directories(ps5-vita PRIVATE
+    ../api
     include
     third_party
-    third_party/h264-bitstream/
-    ../third-party/libvita2d/include
-    $ENV{VITASDK}/arm-vita-eabi/include/freetype2
+    third_party/h264-bitstream
+    ../../third_party/libvita2d
 )
-
-if(CHIAKI_USE_SYSTEM_CURL)
-    set(VITA_CURL_TARGET curl)
-else()
-    set(VITA_CURL_TARGET CURL::libcurl_static)
-endif()
-
-target_link_libraries(${VITA_APP_NAME}.elf
-  # TODO: Do we really need all of those?
-  chiaki-lib
-  vita2d
-  ssl
-  crypto
-  opus
-  ${VITA_CURL_TARGET}
-
-  freetype
-  bz2
-  png
-  jpeg
-  z
-  m
-  c
-  -Wl,--whole-archive
-  pthread
-  -Wl,--no-whole-archive
-  zip
-
-  SceDisplay_stub
-  SceGxm_stub
-  SceSysmodule_stub
-  SceCtrl_stub
-  ScePgf_stub
-  ScePvf_stub
-  SceCommonDialog_stub
-  SceAppMgr_stub
-  SceAppUtil_stub
-  SceRegistryMgr_stub
-
-  SceMotion_stub
-  SceTouch_stub
-#   SceHttp_stub
-  SceNet_stub
-  SceNetCtl_stub
-  ScePower_stub
-  SceVideodec_stub
-  SceCodecEngine_stub
-  SceAudio_stub
-  SceAudioIn_stub
-  SceIme_stub
-  SceSsl_stub
-  ScePower_stub
-  SceLibKernel_stub
+# The public "PlayStation App" client of the sign-in: it names the app, not a player
+# (docs/psn.md). Settings of the log: always on, as in VitaPlay's builds.
+file(STRINGS ../psn_client.txt PSN_CLIENT REGEX "^[A-Z]")
+foreach(line ${PSN_CLIENT})
+    if(line MATCHES "^([A-Z_]+)=(.*)$")
+        set(PSN_${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
+    endif()
+endforeach()
+target_compile_definitions(ps5-vita PRIVATE
+    VITARPS5_PSN_OAUTH_CLIENT_ID="${PSN_CLIENT_ID}"
+    VITARPS5_PSN_OAUTH_CLIENT_SECRET="${PSN_CLIENT_SECRET}"
+    VITARPS5_DEFAULT_LOG_PROFILE=VITA_LOG_PROFILE_FULL
+    VITARPS5_LOGGING_DEFAULT_ENABLED=1
+    VITARPS5_LOGGING_DEFAULT_FORCE_ERRORS=1
+    VITARPS5_FORCE_LOGGING=1
+    VITARPS5_LOGGING_DEFAULT_QUEUE_DEPTH=512
+    VITARPS5_LOGGING_DEFAULT_PATH="ux0:data/vitastream/ps5/logs/ps5.txt"
+    VITARPS5_ALLOW_RUNTIME_LOGGING_CONFIG=0
+    VITARPS5_DEBUG_TOOLS=0
 )
-
-
-if(CHIAKI_IS_VITA)
-    vita_create_self(${VITA_APP_NAME}.self ${VITA_APP_NAME}.elf UNSAFE)
-
-    vita_create_vpk(${VITA_APP_NAME}.vpk ${VITA_TITLEID} ${VITA_APP_NAME}.self
-        VERSION ${VITA_VERSION}
-        NAME ${VITA_DISPLAY_NAME}
-        # Livearea stuff
-        FILE res/icon0.png sce_sys/icon0.png
-        FILE res/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
-        FILE res/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
-        FILE res/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
-        # Textures, other assets
-        FILE res/assets/controller_front.png assets/controller_front.png
-        FILE res/assets/controller_card.png assets/controller_card.png
-        FILE res/assets/controller_back_clean.png assets/controller_back_clean.png
-        FILE res/assets/fonts/Inter-Regular.otf assets/fonts/Inter-Regular.otf
-        FILE res/assets/fonts/Poppins-Regular.ttf assets/fonts/Poppins-Regular.ttf
-        FILE res/assets/fonts/OFL-Inter.txt assets/fonts/OFL-Inter.txt
-        FILE res/assets/fonts/OFL-Poppins.txt assets/fonts/OFL-Poppins.txt
-        # VitaRPS5 UI Assets - all consolidated in assets/ directory
-        FILE assets/symbol_triangle.png assets/symbol_triangle.png
-        FILE assets/symbol_circle.png assets/symbol_circle.png
-        FILE assets/symbol_ex.png assets/symbol_ex.png
-        FILE assets/symbol_square.png assets/symbol_square.png
-        # Navigation Icons
-        # VitaPlay side menu icons, 24 px line icons (flat white)
-        FILE assets/icons/nav_consoles.png assets/icons/nav_consoles.png
-        FILE assets/icons/nav_sessions.png assets/icons/nav_sessions.png
-        FILE assets/icons/nav_controller.png assets/icons/nav_controller.png
-        FILE assets/icons/nav_settings.png assets/icons/nav_settings.png
-        FILE assets/icons/nav_help.png assets/icons/nav_help.png
-        FILE assets/icons/nav_quit.png assets/icons/nav_quit.png
-        # XMB UI icons: category icons 48 px, item icons 38 px (flat white)
-        FILE assets/icons/plus.png assets/icons/plus.png
-        FILE assets/icons/wifi.png assets/icons/wifi.png
-        FILE assets/icons/wifi_0.png assets/icons/wifi_0.png
-        FILE assets/icons/wifi_1.png assets/icons/wifi_1.png
-        FILE assets/icons/wifi_2.png assets/icons/wifi_2.png
-        FILE assets/icons/wifi_off.png assets/icons/wifi_off.png
-        # Connecting screen: 32 px page-title icons. Room icons (list rows 38, picker 48, ring 64)
-        FILE assets/icons/page_lock.png assets/icons/page_lock.png
-        FILE assets/icons/popup_check.png assets/icons/popup_check.png
-        FILE assets/icons/popup_warn.png assets/icons/popup_warn.png
-        FILE assets/icons/room_tv_38.png assets/icons/room_tv_38.png
-        FILE assets/icons/room_tv_48.png assets/icons/room_tv_48.png
-        FILE assets/icons/room_tv_64.png assets/icons/room_tv_64.png
-        FILE assets/icons/room_sofa_38.png assets/icons/room_sofa_38.png
-        FILE assets/icons/room_sofa_48.png assets/icons/room_sofa_48.png
-        FILE assets/icons/room_sofa_64.png assets/icons/room_sofa_64.png
-        FILE assets/icons/room_bed_38.png assets/icons/room_bed_38.png
-        FILE assets/icons/room_bed_48.png assets/icons/room_bed_48.png
-        FILE assets/icons/room_bed_64.png assets/icons/room_bed_64.png
-        FILE assets/icons/room_bunk_38.png assets/icons/room_bunk_38.png
-        FILE assets/icons/room_bunk_48.png assets/icons/room_bunk_48.png
-        FILE assets/icons/room_bunk_64.png assets/icons/room_bunk_64.png
-        FILE assets/icons/room_desk_38.png assets/icons/room_desk_38.png
-        FILE assets/icons/room_desk_48.png assets/icons/room_desk_48.png
-        FILE assets/icons/room_desk_64.png assets/icons/room_desk_64.png
-        FILE assets/icons/room_house_38.png assets/icons/room_house_38.png
-        FILE assets/icons/room_house_48.png assets/icons/room_house_48.png
-        FILE assets/icons/room_house_64.png assets/icons/room_house_64.png
-        FILE assets/glyphs/hint_l.png assets/glyphs/hint_l.png
-        FILE assets/glyphs/hint_r.png assets/glyphs/hint_r.png
-        FILE assets/glyphs/hint_start.png assets/glyphs/hint_start.png
-        FILE assets/glyphs/hint_select.png assets/glyphs/hint_select.png
-        # Logos
-        FILE assets/VitaPlay_logo.png assets/VitaPlay_logo.png
-        FILE assets/mark_top.png assets/mark_top.png
-        FILE assets/mark_bottom.png assets/mark_bottom.png
-        FILE assets/logo_ps5.png assets/logo_ps5.png
-        FILE assets/logo_ps4.png assets/logo_ps4.png
-        FILE ../assets/psn-ca-bundle.pem assets/psn-ca-bundle.pem
-        FILE ../assets/github-ca-bundle.pem assets/github-ca-bundle.pem
-    )
+# The version and the build, given by the app (../../CMakeLists.txt).
+if(VITASTREAM_VERSION)
+    target_compile_definitions(ps5-vita PRIVATE
+        VITASTREAM_VERSION="${VITASTREAM_VERSION}"
+        VITARPS5_BUILD_GIT_COMMIT="${VITASTREAM_COMMIT}"
+        VITARPS5_BUILD_GIT_BRANCH="${VITASTREAM_BRANCH}")
 endif()
+target_link_libraries(ps5-vita chiaki-lib)
+
+# The calls the app may use; the others become local.
+set(ENGINE_OBJECT ${CMAKE_BINARY_DIR}/ps5_engine.o)
+add_custom_command(OUTPUT ${ENGINE_OBJECT}
+    COMMAND ${CMAKE_COMMAND}
+        -DOUT=${ENGINE_OBJECT}
+        -DAPI=${CMAKE_CURRENT_SOURCE_DIR}/../api/ps5_engine.h
+        -DLINKER=${CMAKE_LINKER} -DOBJCOPY=${CMAKE_OBJCOPY}
+        "-DWHOLE=$<TARGET_FILE:ps5-vita>"
+        "-DLIBS=$<TARGET_FILE:chiaki-lib>|$<TARGET_FILE:CURL::libcurl_static>|$<TARGET_FILE:protobuf-nanopb-static>|$<TARGET_FILE:jerasure>|$<TARGET_FILE:gf_complete>|${JSON_C_LIBRARY}|${MINIUPNPC_LIBRARY}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/join.cmake
+    DEPENDS ps5-vita chiaki-lib ../api/ps5_engine.h join.cmake
+    VERBATIM)
+add_custom_target(ps5-engine ALL DEPENDS ${ENGINE_OBJECT})

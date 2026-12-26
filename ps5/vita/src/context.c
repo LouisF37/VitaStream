@@ -48,17 +48,17 @@ bool vita_chiaki_init_context() {
     log_mask = CHIAKI_LOG_ERROR | CHIAKI_LOG_WARNING;
   chiaki_log_init(&(context.log), log_mask, &log_cb_debugnet, NULL);
 
-  /* VitaPlay: what the first-launch import of the VitaRPS5 settings did (config_parse() runs
+  /* VitaPlay: what the first-launch import of the settings did (config_parse() runs
    * before the log exists, so it is reported here). */
   size_t import_bytes = 0;
   LegacyImportResult import_result = config_legacy_import_result(&import_bytes);
   LOGD("IMPORT/CONFIG result=%s bytes=%u from=%s to=%s", legacy_import_result_name(import_result),
-       (unsigned)import_bytes, VITAPLAY_LEGACY_CFG_FILENAME, CFG_FILENAME);
+       (unsigned)import_bytes, config_legacy_import_source(), CFG_FILENAME);
   {
     char rec[384];
     int n = sceClibSnprintf(
         rec, sizeof(rec),
-        "H|%ju|kind=launch|app=VitaPlay|title=%s|version=%s|log_profile=%s|import=%s|"
+        "H|%ju|kind=launch|app=VitaStream|title=%s|version=%s|log_profile=%s|import=%s|"
         "import_bytes=%u\n",
         (uintmax_t)sceKernelGetProcessTimeWide(), VITAPLAY_TITLE_ID, VITAKI_FORK_VERSION_STRING,
         vita_logging_profile_to_string(context.config.logging.profile),

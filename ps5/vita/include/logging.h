@@ -7,7 +7,7 @@
 
 /* VitaPlay: the log is one file per launch in VITAPLAY_LOG_DIR (app_paths.h), named by
  * slog_file_name(); the configured path below is kept only for the settings file format. */
-#define VITA_LOG_DEFAULT_PATH "ux0:data/VitaPlay/logs/vitaplay.txt"
+#define VITA_LOG_DEFAULT_PATH "ux0:data/vitastream/ps5/logs/ps5.txt"
 // Last-resort fallback, NOT the depth either real build profile actually
 // runs at. This only matters for a degenerate/ad-hoc build that skips the
 // .env-based compile flag entirely (see the

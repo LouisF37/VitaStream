@@ -106,8 +106,8 @@ size_t log_page_head(char *out, size_t size, const char *version, int count) {
   return fits(snprintf(out, size,
                        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
                        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                       "<title>VitaPlay logs</title><style>%s</style></head><body><main>"
-                       "<h1>VitaPlay logs</h1><p>%s</p><!-- %s -->",
+                       "<title>VitaStream PS5 logs</title><style>%s</style></head><body><main>"
+                       "<h1>VitaStream PS5 logs</h1><p>%s</p><!-- %s -->",
                        STYLE,
                        count > 0 ? "The newest first. Touch one to save it."
                                  : "No log yet: turn on Session log, play, then come back.",

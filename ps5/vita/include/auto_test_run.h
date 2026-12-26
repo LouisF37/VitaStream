@@ -13,11 +13,11 @@
  * the option on and off at its time, and stops it if the player changes the option himself. */
 void auto_test_run_second(uint32_t delay_ms, uint32_t shown, uint32_t target, uint32_t freezes);
 
-/** auto_test_run_text() - Where the test stands, for the stream menu; NULL when none runs. */
-const char *auto_test_run_text(void);
+/* The test that runs: which option, whether it is on in this part, and what is left. */
+bool auto_test_run_now(int *option, bool *on, int *minutes_left);
 
-/** auto_test_run_notice() - "Automatic test done", for a few seconds after its end, else NULL. */
-const char *auto_test_run_notice(void);
+/* It ended a few seconds ago: the game says so. */
+bool auto_test_run_just_ended(void);
 
 /** auto_test_run_take_result() - On Home, once the game is over: ends the test, puts the option
  * back as it was and gives what was measured. False when there is nothing to say. */

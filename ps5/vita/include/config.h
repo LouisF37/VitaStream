@@ -194,6 +194,8 @@ void config_parse(VitaChiakiConfig *cfg);
  * (legacy_import.h); bytes_out (may be NULL) receives the size copied. Logged once logging is up.
  */
 LegacyImportResult config_legacy_import_result(size_t *bytes_out);
+/* The file that import read, or looked for last. */
+const char *config_legacy_import_source(void);
 
 /**
  * config_psn_account_id_in_use() - The account ID pairing and internet connect must use.
