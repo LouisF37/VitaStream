@@ -1,10 +1,10 @@
 ---
 name: Idea or improvement
-about: Something VitaMoon could do better
+about: Something VitaStream could do better
 labels: enhancement
 ---
 
-**What you would like VitaMoon to do:**
+**What you would like VitaStream to do:**
 
 **Why** (the game, the situation, what gets in the way today):
 

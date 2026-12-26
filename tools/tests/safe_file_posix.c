@@ -30,3 +30,13 @@ void safe_test_no_more_files(bool on) {
 #undef rename   /* vita_rename elsewhere (run.sh) */
 int rename(const char *from, const char *to);
 int safe_test_rename(const char *from, const char *to) { return rename(from, to); }
+
+/* -1 when it does not exist. */
+long safe_test_size(const char *path) {
+  struct stat st;
+  return stat(path, &st) == 0 ? (long)st.st_size : -1;
+}
+
+int safe_test_open(const char *path, bool to_write) {
+  return open(path, to_write ? O_WRONLY | O_CREAT | O_TRUNC : O_RDONLY, 0666);
+}

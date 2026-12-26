@@ -12,7 +12,7 @@ for lang in en fr es; do
   export PREVIEW_TEXT=$size
   [ $size = large ] && shots="$out/$lang" || shots="$out/normal/$lang"
   mkdir -p "$shots"
-  for scenario in splash games games_open games_hidden update pcs sessions sessions_none settings settings_all help start messages messages_start messages_other messages_pairing messages_keyboard first_launch add_pc quickmenu net_warning; do
+  for scenario in splash games games_open games_hidden update pcs sessions sessions_none settings settings_all help start messages messages_start messages_other messages_pairing messages_keyboard first_launch add_pc quickmenu net_warning ps5_games ps5 ps5_sessions ps5_settings ps5_settings_all ps5_screens ps5_messages ps5_add ps5_sign_in ps5_overlay; do
     "$out/preview" "$scenario" "$lang" "$shots" 2>> "$out/report.$lang.tmp" || echo "$size/$lang/$scenario: exit $?" >> "$out/report.txt"
   done
   for state in off none none_off version away away_only at_home no_pc; do
@@ -42,11 +42,11 @@ for scenario in games games_open sessions; do
 done
 
 # The colour themes, on a few screens (French).
-themes="night dawn aurora twilight eclipse"
+themes="night dawn aurora twilight eclipse light waves"
 i=0
 for theme in $themes; do
   mkdir -p "$out/themes/$theme"
-  for scenario in games settings help quickmenu sky; do
+  for scenario in games settings help quickmenu sky ps5 ps5_overlay; do
     PREVIEW_THEME=$i "$out/preview" "$scenario" fr "$out/themes/$theme" 2>/dev/null || echo "themes/$theme/$scenario: exit $?" >> "$out/report.txt"
   done
   i=$((i + 1))

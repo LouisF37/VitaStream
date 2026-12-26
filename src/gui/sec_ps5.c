@@ -41,12 +41,24 @@ int ps5_list(const ps5_console **out) {
   return console_count;
 }
 
+static const ps5_session *last_session(const char *console);
+
+/* The last one played since the app opened, else according to the sessions, else the first. */
 const ps5_console *ps5_favourite(void) {
   const ps5_console *all;
   int count = ps5_list(&all), last = ps5_last_console();
-  if (count == 0)
-    return NULL;
-  return &all[last >= 0 && last < count ? last : 0];
+  if (last >= 0 && last < count)
+    return &all[last];
+  const ps5_console *best = NULL;
+  const ps5_session *latest = NULL;
+  for (int i = 0; i < count; i++) {
+    const ps5_session *s = last_session(all[i].name);
+    if (!best || (s && (!latest || s->date > latest->date || (s->date == latest->date && s->hhmm > latest->hhmm)))) {
+      best = &all[i];
+      latest = s;
+    }
+  }
+  return best;
 }
 
 const char *ps5_state_text(const ps5_console *c) {
@@ -141,8 +153,20 @@ static const ps5_console *selected(void) {
   return list.at < count ? &all[list.at] : NULL;
 }
 
+static bool entered = false;
+
+/* The first time, on the console played last. */
 static void enter(void) {
   count_now();
+  if (entered)
+    return;
+  entered = true;
+  const ps5_console *all;
+  int count = ps5_list(&all);
+  const ps5_console *best = ps5_favourite();
+  for (int i = 0; i < count; i++)
+    if (best && !memcmp(all[i].mac, best->mac, PS5_MAC_LEN))
+      list.at = i;
 }
 
 /* The console selected, kept when another comes before it in the list. */
@@ -236,7 +260,7 @@ static void draw_console(const ps5_console *c) {
   picture_text(c, text, sizeof(text));
   kit_pair(x, K_TOP + 198, w, tr("Picture"), text);
   if (!last_when(c->name, text, sizeof(text)))
-    snprintf(text, sizeof(text), "%s", tr("None yet"));
+    snprintf(text, sizeof(text), "%s", tr("Never"));
   kit_pair(x, K_TOP + 236, w, tr("Last session"), text);
   const char *said = advice(c);
   if (said)

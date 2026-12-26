@@ -1,8 +1,12 @@
 # Performance: what changed, where it comes from, what is measured
 
+> Written for [VitaMoon](https://github.com/LouisF37/VitaMoon), whose PC engine VitaStream took as it is
+> (version 2.0.0-rc.3): read "VitaMoon" as "the PC side of VitaStream". What changed since is in
+> [architecture.md](../architecture.md).
+
 Every change made for speed or smoothness, with its source and the evidence behind it. "Measured"
 means measured on a Vita by the source named; **none of these changes has yet been measured in this
-project** (see the [checkpoint report](../checkpoints/2026-11-16.md) for the test plan).
+project** (see the [checkpoint report](https://github.com/LouisF37/VitaMoon/blob/main/docs/checkpoints/2026-11-16.md) for the test plan).
 
 Sources:
 [juan](https://github.com/juanjsebgarcia/vita-moonlight) = juanjsebgarcia/vita-moonlight
@@ -32,7 +36,7 @@ Sources:
 | Paced display at the PC's capture cadence | *Display: Paced* | dubleyu (12 ms fixed); adaptive anchor: this project | PC simulations (`tools/tests/test_pacing.c`) |
 | Newest frame at once | *Display: Lowest latency* | this project | — |
 | No full-screen clear when the picture covers the screen | always | dubleyu | one full-screen write less per frame (no figure) |
-| 4x multisampling of the menus only (2.0.0-beta.1; of the stream too before) | *Smooth edges* (on) | this project | a frame of the game took about 4.7 ms to draw with it; without it, to be measured ([tests-2.0.md](tests-2.0.md)) |
+| 4x multisampling of the menus only (2.0.0-beta.1; of the stream too before) | *Smooth edges* (on) | this project | a frame of the game took about 4.7 ms to draw with it; without it, to be measured ([tests-2.0.md](https://github.com/LouisF37/VitaMoon/blob/main/docs/design/tests-2.0.md)) |
 
 ## Audio
 
@@ -68,4 +72,4 @@ Turn on *Settings > General > Statistics while streaming*. Each stream writes
 `stats/session-<date>.csv` (one line per second) and `.txt` (settings, Wi-Fi, legend, percentiles over
 the session). Compare profiles on the same game and spot with the `.txt` percentiles: `r2p` (first
 packet received to frame visible), the interval between shown frames and the share of frames shown
-late or repeated. The test plan is in the [checkpoint report](../checkpoints/2026-11-16.md).
+late or repeated. The test plan is in the [checkpoint report](https://github.com/LouisF37/VitaMoon/blob/main/docs/checkpoints/2026-11-16.md).

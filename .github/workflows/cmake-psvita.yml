@@ -1,18 +1,14 @@
 name: Build PSVita (CMake)
 
-# Builds a VPK for every pushed branch (except the log branch) and stores the build
-# log on the "ci-logs" branch so it can be read with plain git. Pushes to main also
-# refresh the development build (one pre-release, build-main, with a fixed download
-# link) and publish the version set in CMakeLists.txt, beta or final: a tag and its
-# page under Releases (docs/RELEASING.md).
+# Builds a VPK for every pushed branch and runs the PC tests. The VPK and the logs are kept with the run;
+# nothing is published by itself: a version is published by hand, once it has been tried on a Vita.
 on:
   push:
-    branches-ignore: [ ci-logs ]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -24,19 +20,21 @@ jobs:
     env:
       VITASDK: ${{ github.workspace }}/vitasdk
       BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
-      # Branch whose pushes publish the version set in CMakeLists.txt (docs/RELEASING.md).
-      RELEASE_BRANCH: main
     defaults:
       run:
         shell: bash
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Set up dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake make python3 python3-pip python-is-python3 curl git libssl-dev libexpat1-dev libcurl4-openssl-dev zlib1g-dev
+          # The messages of the PS5 are written at build time by nanopb.
+          pip install --break-system-packages protobuf grpcio-tools
           mkdir -p ci
 
       # The SDK plus packages takes several minutes to install; keep it between runs.
@@ -45,7 +43,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/vitasdk
-          key: vitasdk-${{ runner.os }}-v2
+          key: vitasdk-${{ runner.os }}-stream-v1
 
       - name: Install VitaSDK and packages
         if: steps.cache-vitasdk.outputs.cache-hit != 'true'
@@ -66,6 +64,8 @@ jobs:
             # Only the libraries this app links against (see CMakeLists.txt).
             "$VDPM" install zlib bzip2 expat openssl curl opus libpng libjpeg-turbo freetype libvita2d
             "$VDPM" list
+            # json-c and miniupnpc, for the PS5 engine.
+            "$GITHUB_WORKSPACE/tools/dev/ps5_libs.sh"
             test -f "$VITASDK/arm-vita-eabi/lib/libvita2d.a"
             test -f "$VITASDK/share/vita.toolchain.cmake"
           } 2>&1 | tee "$GITHUB_WORKSPACE/ci/sdk.log"
@@ -75,16 +75,15 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/vitasdk
-          key: vitasdk-${{ runner.os }}-v2
+          key: vitasdk-${{ runner.os }}-stream-v1
 
       - name: Add VitaSDK to PATH
         run: echo "$VITASDK/bin" >> "$GITHUB_PATH"
 
-      - name: Update submodules and build
+      - name: Build
         run: |
           {
             set -e
-            git submodule update --init
             cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             cmake --build build -j"$(nproc)"
             ls -lh build
@@ -100,87 +99,13 @@ jobs:
       - name: Upload VPK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: vitamoon-vpk
+          name: vitastream-vpk
           path: build/*.vpk
 
-      # Fixed link: https://github.com/<owner>/<repo>/releases/download/build-main/vitamoon-main.vpk
-      # Updated in place: its tag moves to this commit and its VPK is replaced.
-      - name: Publish development build
-        if: github.event_name == 'push' && github.ref_name == env.RELEASE_BRANCH
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          TAG="build-$BUILD_BRANCH"
-          VPK="$(ls build/*.vpk | head -1)"
-          cp "$VPK" "vitamoon-$BUILD_BRANCH.vpk"
-          TITLE="Not a version: the last build of the code (${GITHUB_SHA::7})"
-          NOTES="What the code gives right now (branch $BUILD_BRANCH, commit ${GITHUB_SHA::7}, $(date -u +%Y-%m-%dT%H:%MZ)), replaced at every change, for developers. To play, take a version: the other pages."
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --prerelease
-            gh release upload "$TAG" "vitamoon-$BUILD_BRANCH.vpk" --repo "$GITHUB_REPOSITORY" --clobber
-          else
-            gh release create "$TAG" "vitamoon-$BUILD_BRANCH.vpk" --repo "$GITHUB_REPOSITORY" \
-              --prerelease --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES"
-          fi
-
-      # The version set in CMakeLists.txt, once built and tested, if it has no tag yet:
-      # tagged on this commit, then given its page under Releases with its VPK and its
-      # symbols (docs/RELEASING.md). Every run also puts the other pages in line with
-      # docs/history/versions.json and CHANGELOG.md.
-      - name: Publish version
-        if: github.event_name == 'push' && github.ref_name == env.RELEASE_BRANCH
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eo pipefail
-          TAG="$(python3 tools/dev/history.py --tag)"
-          FILES=()
-          # (gh api writes GitHub's "Not Found" on its output: it cannot tell that a tag is missing)
-          AT="$(git ls-remote origin "refs/tags/$TAG" | cut -f1)"
-          if [ -n "$AT" ] && [ "$AT" != "$GITHUB_SHA" ]; then
-            echo "$TAG is already published"
-          else
-            cp "$(ls build/*.vpk | head -1)" "vitamoon-$TAG.vpk"
-            cp build/vitamoon.elf "vitamoon-$TAG.elf"
-            xz -9 "vitamoon-$TAG.elf"
-            if [ -z "$AT" ]; then
-              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
-            fi
-            FILES=(--files "$TAG" "vitamoon-$TAG.vpk" "vitamoon-$TAG.elf.xz")
-          fi
-          python3 tools/dev/release_pages.py --repo "$GITHUB_REPOSITORY" "${FILES[@]}" --apply 2>&1 | tee ci/release-pages.log
-
-      # Always store the logs (also on failure) on the ci-logs branch, one folder per branch.
-      - name: Publish build log
-        if: always() && github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          SAFE_BRANCH="${BUILD_BRANCH//\//-}"
-          LOGDIR=/tmp/ci-logs
-          rm -rf "$LOGDIR" && mkdir -p "$LOGDIR" && cd "$LOGDIR"
-          git init -q
-          git config user.name "github-actions[bot]"
-          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git fetch -q --depth 1 origin ci-logs; then
-            git checkout -q -b ci-logs FETCH_HEAD
-          else
-            git checkout -q --orphan ci-logs
-          fi
-          rm -rf "$SAFE_BRANCH" && mkdir -p "$SAFE_BRANCH"
-          cp "$GITHUB_WORKSPACE/ci/build.log" "$SAFE_BRANCH/build.log" 2>/dev/null || echo "no build log (job stopped before the build step)" > "$SAFE_BRANCH/build.log"
-          tail -n 400 "$GITHUB_WORKSPACE/ci/sdk.log" > "$SAFE_BRANCH/sdk-tail.log" 2>/dev/null || echo "SDK restored from cache" > "$SAFE_BRANCH/sdk-tail.log"
-          cp "$GITHUB_WORKSPACE/ci/release-pages.log" "$SAFE_BRANCH/release-pages.log" 2>/dev/null || true
-          cp "$GITHUB_WORKSPACE/ci/tests.log" "$SAFE_BRANCH/tests.log" 2>/dev/null || echo "no test log" > "$SAFE_BRANCH/tests.log"
-          echo "status=$JOB_STATUS run=$GITHUB_RUN_ID sha=$GITHUB_SHA date=$(date -u +%FT%TZ)" > "$SAFE_BRANCH/status.txt"
-          git add -A
-          git commit -q -m "CI log $BUILD_BRANCH ${GITHUB_SHA::7} ($JOB_STATUS)"
-          for i in 1 2 3; do
-            if git push -q origin HEAD:ci-logs; then break; fi
-            sleep 5
-            git fetch -q --depth 1 origin ci-logs && git rebase -q FETCH_HEAD || true
-          done
+      # Kept also on failure.
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: ci/

@@ -15,7 +15,7 @@ labels: bug
 **Settings** (profile, or the options you changed):
 
 **Files** (drag them here):
-- the log of the run with the problem: `ux0:data/vitamoon/logs/vitamoon-<date>.log` (one file per
+- the log of the run with the problem: `ux0:data/vitastream/logs/vitastream-<date>.log` (one file per
   run, named after its start; the last 30 are kept)
-- `ux0:data/vitamoon/stats/session-<date>.csv` and `.txt` of the session
+- `ux0:data/vitastream/stats/session-<date>.csv` and `.txt` of the session
 - for a crash: `ux0:data/psp2core-*.psp2dmp`

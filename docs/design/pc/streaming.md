@@ -1,11 +1,15 @@
 # Streaming
 
+> Written for [VitaMoon](https://github.com/LouisF37/VitaMoon), whose PC engine VitaStream took as it is
+> (version 2.0.0-rc.3): read "VitaMoon" as "the PC side of VitaStream". What changed since is in
+> [architecture.md](../architecture.md).
+
 From the PC's packets to the Vita's screen and speakers. The source files are named in each section.
 
 ## Network: moonlight-common-c and its patches
 
 `third_party/moonlight-common-c` is a copy of the upstream library (commit e2722dc, October 2026) with
-seven patches, listed in [third_party/patches/README.md](../../third_party/patches/README.md):
+seven patches, listed in [third_party/patches/README.md](https://github.com/LouisF37/VitaMoon/blob/main/third_party/patches/README.md):
 
 1. **Reorder window** (juanjsebgarcia): on Wi-Fi about 10 % of video packets arrive out of order on a
    Vita. Upstream gives a frame up as soon as a packet of the next frame arrives; the patch holds the

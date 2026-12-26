@@ -1,5 +1,9 @@
 # Other Vita Moonlight forks: what was taken
 
+> Written for [VitaMoon](https://github.com/LouisF37/VitaMoon), whose PC engine VitaStream took as it is
+> (version 2.0.0-rc.3): read "VitaMoon" as "the PC side of VitaStream". What changed since is in
+> [architecture.md](../architecture.md).
+
 Surveyed in November 2026 from their public repositories. GitHub's list of forks could not be read
 from the tools used, so forks were found by search: there may be others.
 
@@ -12,7 +16,7 @@ none of these commits (it forked 0.13.2). Read at commit `d77bc0d` (1.0.1).
 
 | Item | In VitaMoon | Notes |
 |---|---|---|
-| Decoder delay mode (`sceAvcdecSetLowDelayModeNongameapp`, lowest mode, 4 reference frames) | test option (1.1.0-beta.1), removed in 1.6.0-beta.4 | the lowest mode equalled no call at 960 x 544, the others were refused; 4 reference frames kept ([tests-1.1.md](tests-1.1.md)) |
+| Decoder delay mode (`sceAvcdecSetLowDelayModeNongameapp`, lowest mode, 4 reference frames) | test option (1.1.0-beta.1), removed in 1.6.0-beta.4 | the lowest mode equalled no call at 960 x 544, the others were refused; 4 reference frames kept ([tests-1.1.md](https://github.com/LouisF37/VitaMoon/blob/main/docs/design/tests-1.1.md)) |
 | Stale frames dropped over 100 ms with a key-frame request (`0e9d823`, removed by `f064cc5`) | reworked, test option | decoded but not shown, drift-proof reference (`src/video/late_frames.h`) |
 | Immediate presentation (default reverted to next-frame by `da1a0d5`) | test option | *Low latency* display only |
 | Rear touch zones: an on/off switch; margins of 80 by default, then back to 0 (`ConfigManager.cpp`, rear-touch schema 2) | the switch | *Touch > Rear touch pad*; the dead zone stays at 0 by default, as the original went back to |

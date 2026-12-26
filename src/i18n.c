@@ -2203,7 +2203,7 @@ static const tr_entry table[] = {
    "À distance, une PS4 a besoin de ses ports ouverts sur la box, et de son adresse dans ses options.",
    "A distancia, una PS4 necesita sus puertos abiertos en el router y su dirección en sus opciones."},
   {"Sign in",
-   "Se connecter",
+   "S'identifier",
    "Iniciar sesión"},
   {"%s is already used from afar",
    "%s est déjà utilisée à distance",
@@ -3200,6 +3200,9 @@ static const tr_entry table[] = {
   {"The last session does not close: try again in a moment",
    "La dernière session ne se ferme pas : réessayez dans un instant",
    "La última sesión no se cierra: prueba en un momento"},
+  {"Never",
+   "Jamais",
+   "Nunca"},
 };
 
 #define TABLE_SIZE (sizeof(table) / sizeof(table[0]))

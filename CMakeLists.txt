@@ -306,6 +306,7 @@ add_custom_target(${PROJECT_NAME}.vpk ALL
 			--add ${CMAKE_SOURCE_DIR}/assets/LICENSE.Poppins=assets/LICENSE.Poppins
 			--add ${CMAKE_SOURCE_DIR}/assets/LICENSE.icons=assets/LICENSE.icons
 			--add ${CMAKE_SOURCE_DIR}/LICENSE=LICENSE
+			--add ${CMAKE_SOURCE_DIR}/LICENSE.GPL-3.0=LICENSE.GPL-3.0
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_night.png=assets/bg_night.png
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_dawn.png=assets/bg_dawn.png
 			--add ${CMAKE_SOURCE_DIR}/assets/bg_aurora.png=assets/bg_aurora.png

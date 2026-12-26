@@ -25,7 +25,11 @@
 
 /* What VitaMoon makes again by itself, or that only tells of its own runs. The
  * covers are read where they are until the first list of games that the PC gives. */
-static const char *const k_left[] = {"logs", "stats", "update", "boxart"};
+static const char *const k_left[] = {"logs", "update", "boxart"};
+/* Of the statistics, only the last session of each game: the versions before 2.0 kept
+ * it there, and Games and Sessions still read it (gui/games.c). */
+#define STATS       "stats"
+#define STATS_KEPT  "last_"
 
 static bool there(const char *path) {
   SceIoStat st;
@@ -68,7 +72,8 @@ static bool copy_file(const char *from, const char *to) {
   return false;
 }
 
-static int copy_folder(const char *from, const char *to, int depth) {
+/* only: the start of the names that are copied, NULL: all of them. */
+static int copy_folder(const char *from, const char *to, int depth, const char *only) {
   SceUID d = sceIoDopen(from);
   if (d < 0)
     return 0;
@@ -78,13 +83,13 @@ static int copy_folder(const char *from, const char *to, int depth) {
   while (sceIoDread(d, &entry) > 0) {
     char a[PATH_LEN], b[PATH_LEN];
     const char *name = entry.d_name;
-    if (!left_there(name) && !(depth == 0 && !strcmp(name, SETTINGS)) &&
+    if (!left_there(name) && !(depth == 0 && !strcmp(name, SETTINGS)) && (!only || !strncmp(name, only, strlen(only))) &&
         snprintf(a, sizeof(a), "%s/%s", from, name) < (int)sizeof(a) &&
         snprintf(b, sizeof(b), "%s/%s", to, name) < (int)sizeof(b)) {
       if (SCE_S_ISDIR(entry.d_stat.st_mode)) {
         if (depth == 0) {
           sceIoMkdir(b, 0777);
-          copied += copy_folder(a, b, depth + 1);
+          copied += copy_folder(a, b, depth + 1, strcmp(name, STATS) ? NULL : STATS_KEPT);
         }
       } else if (entry.d_stat.st_size <= BIGGEST && copy_file(a, b)) {
         copied++;
@@ -102,6 +107,6 @@ int import_vitamoon(const char *from, const char *to) {
   snprintf(mine, sizeof(mine), "%s/" APP_DATA_DIR ".conf", to);
   if (there(mine) || !there(settings))
     return 0;
-  int copied = copy_folder(from, to, 0);
+  int copied = copy_folder(from, to, 0, NULL);
   return copy_file(settings, mine) ? copied + 1 : -1;
 }

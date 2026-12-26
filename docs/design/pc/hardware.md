@@ -1,5 +1,9 @@
 # The Vita's hardware: what a streaming client can still get out of it
 
+> Written for [VitaMoon](https://github.com/LouisF37/VitaMoon), whose PC engine VitaStream took as it is
+> (version 2.0.0-rc.3): read "VitaMoon" as "the PC side of VitaStream". What changed since is in
+> [architecture.md](../architecture.md).
+
 A study of 25 December 2026, for VitaMoon and for VitaPlay (the PS5 client, another project): each chip a picture or a
 press goes through, what the two apps already use of it, and what is left. **Nothing here is coded.** Each line says
 how it is known: *read* in public sources, *measured* on a Vita (by whom), or *simulated* on frame traces recorded with

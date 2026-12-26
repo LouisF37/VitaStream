@@ -8,8 +8,6 @@ made from it:
     python3 tools/dev/history.py --check    # changes nothing; an error when a page is not up to date, a
                                             # version lacks its entry or its changelog section, or a
                                             # link between the documents is broken (tools/tests/run.sh)
-
-The releases pages are made from the same entries by tools/dev/release_pages.py.
 """
 import json
 import os
@@ -18,7 +16,7 @@ import subprocess
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-REPO = 'LouisF37/VitaMoon'
+REPO = 'LouisF37/VitaStream'
 WEB = 'https://github.com/' + REPO
 MONTHS = {
     'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
@@ -34,14 +32,10 @@ WORDS = {
 }
 # The subject of each family of versions, for the headings.
 FAMILIES = {
-    '2.0': {'en': 'one app from end to end', 'fr': 'une appli d\'un seul tenant'},
-    '1.7': {'en': 'the decoder', 'fr': 'le décodeur'},
-    '1.6': {'en': 'away from home, and measuring', 'fr': 'loin de chez soi, et mesurer'},
-    '1.5': {'en': 'the new home screen', 'fr': 'le nouvel accueil'},
-    '1.1': {'en': 'towards the new home screen', 'fr': 'vers le nouvel accueil'},
-    '1.0': {'en': 'an app of its own', 'fr': 'une appli à part entière'},
+    '0.1': {'en': 'the foundations', 'fr': 'les bases'},
 }
-FIRST = 'legacy/vita-moonlight-0.13.2'
+# The commit that brought the two apps together: what the first version is compared to.
+FIRST = '144345ee'
 
 
 def path(*parts):
