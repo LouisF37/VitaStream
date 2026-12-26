@@ -11,7 +11,8 @@ export VITASDK=/usr/local/vitasdk PATH="$VITASDK/bin:$PATH"
 vdpm install zlib bzip2 expat openssl curl opus libpng libjpeg-turbo freetype libvita2d
 ```
 
-On the computer: CMake, Python 3 with `protobuf` and `grpcio-tools` (they write the messages of the PS5 at build time).
+On the computer: CMake, `protoc` (`protobuf-compiler` on Ubuntu), Python 3 with `protobuf` and `grpcio-tools` (they write the
+messages of the PS5 at build time).
 
 ## Build the VPK
 
