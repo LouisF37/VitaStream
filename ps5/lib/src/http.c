@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+
+#include <chiaki/http.h>
+
+#include <stdbool.h>
+#include <string.h>
+#include <chiaki/remote/rudp.h>
+#include <chiaki/log.h>
+
+#if _WIN32
+#include <winsock2.h>
+#else
+#include <sys/socket.h>
+#endif
+
+// Number of chiaki_rudp_send_recv() attempts for the PSN session-request HTTP header exchange. Raised
+// from 3 to 5: with the send_recv drain fix (rudp.c) this only matters on a genuine timeout now, since
+// benign peer control chunks (selective-acks, stale FINISH, duplicate responses, ...) no longer burn a
+// try, but the extra headroom still helps on a lossy path.
+#define HTTP_PSN_SEND_RECV_TRIES 5
+
+CHIAKI_EXPORT void chiaki_http_header_free(ChiakiHttpHeader *header)
+{
+	while(header)
+	{
+		ChiakiHttpHeader *cur = header;
+		header = header->next;
+		free(cur);
+	}
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_http_header_parse(ChiakiHttpHeader **header, char *buf, size_t buf_size)
+{
+	*header = NULL;
+#define FAIL(reason) do { chiaki_http_header_free(*header); return (reason); } while(0);
+	char *key_ptr = buf;
+	char *value_ptr = NULL;
+
+	for(char *end = buf + buf_size; buf<end; buf++)
+	{
+		char c = *buf;
+		if(!c)
+			break;
+
+		if(!value_ptr)
+		{
+			if(c == ':')
+			{
+				if(key_ptr == buf)
+					FAIL(CHIAKI_ERR_INVALID_DATA);
+				*buf = '\0';
+				buf++;
+				if(buf == end)
+					FAIL(CHIAKI_ERR_INVALID_DATA);
+				if(*buf == ' ')
+					buf++;
+				if(buf == end)
+					FAIL(CHIAKI_ERR_INVALID_DATA);
+				value_ptr = buf;
+			}
+			else if(c == '\r' || c == '\n')
+			{
+				if(key_ptr + 1 < buf) // no : encountered yet
+					FAIL(CHIAKI_ERR_INVALID_DATA);
+				key_ptr = buf + 1;
+			}
+		}
+		else
+		{
+			if(c == '\r' || c == '\n')
+			{
+				if(value_ptr == buf) // empty value
+					FAIL(CHIAKI_ERR_INVALID_DATA);
+
+				*buf = '\0';
+				ChiakiHttpHeader *entry = malloc(sizeof(ChiakiHttpHeader));
+				if(!entry)
+					FAIL(CHIAKI_ERR_MEMORY);
+				entry->key = key_ptr;
+				entry->value = value_ptr;
+				entry->next = *header;
+				*header = entry;
+
+				key_ptr = buf + 1;
+				value_ptr = NULL;
+			}
+		}
+	}
+	return CHIAKI_ERR_SUCCESS;
+#undef FAIL
+}
+
+CHIAKI_EXPORT void chiaki_http_response_fini(ChiakiHttpResponse *response)
+{
+	if(!response)
+		return;
+	chiaki_http_header_free(response->headers);
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_http_response_parse(ChiakiHttpResponse *response, char *buf, size_t buf_size)
+{
+	static const char *http_version = "HTTP/1.1 ";
+	static const size_t http_version_size = 9;
+
+	if(buf_size < http_version_size)
+		return CHIAKI_ERR_INVALID_DATA;
+
+	if(strncmp(buf, http_version, http_version_size) != 0)
+		return CHIAKI_ERR_INVALID_DATA;
+
+	buf += http_version_size;
+	buf_size -= http_version_size;
+
+	char *line_end = memchr(buf, '\n', buf_size);
+	if(!line_end)
+		return CHIAKI_ERR_INVALID_DATA;
+	size_t line_length = (line_end - buf) + 1;
+	if(buf_size <= line_length)
+		return CHIAKI_ERR_INVALID_DATA;
+	if(line_length > 1 && *(line_end - 1) == '\r')
+		*(line_end - 1) = '\0';
+	else
+		*line_end = '\0';
+
+	char *endptr;
+	response->code = (int)strtol(buf, &endptr, 10);
+	if(response->code == 0)
+		return CHIAKI_ERR_INVALID_DATA;
+
+	buf += line_length;
+	buf_size -= line_length;
+
+	return chiaki_http_header_parse(&response->headers, buf, buf_size);
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_recv_http_header(int sock, char *buf, size_t buf_size, size_t *header_size, size_t *received_size, ChiakiStopPipe *stop_pipe, uint64_t timeout_ms)
+{
+	// 0 = ""
+	// 1 = "\r"
+	// 2 = "\r\n"
+	// 3 = "\r\n\r"
+	// 4 = "\r\n\r\n" (final)
+	int nl_state = 0;
+	static const int transitions_r[] = { 1, 1, 3, 1 };
+	static const int transitions_n[] = { 0, 2, 0, 4 };
+
+	// VitaPlay 0.1.31 (chiaki-ng db6f547): an answer that comes in several pieces is received
+	// behind the first ones, never past the end of the buffer.
+	char *start = buf;
+	*received_size = 0;
+	while(true)
+	{
+		if(*received_size >= buf_size)
+			return CHIAKI_ERR_BUF_TOO_SMALL;
+
+		if(stop_pipe)
+		{
+			ChiakiErrorCode err = chiaki_stop_pipe_select_single(stop_pipe, sock, false, timeout_ms);
+			if(err != CHIAKI_ERR_SUCCESS)
+				return err;
+		}
+
+		int received;
+		do
+		{
+		// #ifdef __PSVITA__
+		// 	received = (int)sceNetRecv(sock, buf, (int)buf_size, 0);
+		// #else
+			received = (int)recv(sock, start + *received_size, (int)(buf_size - *received_size), 0);
+		// #endif
+#if _WIN32
+		} while(false);
+#else
+		} while(received < 0 && errno == EINTR);
+#endif
+		if(received <= 0)
+			return received == 0 ? CHIAKI_ERR_DISCONNECTED : CHIAKI_ERR_NETWORK;
+
+		*received_size += received;
+		buf = start + (*received_size - received);
+		for(; received > 0; buf++, received--)
+		{
+			switch(*buf)
+			{
+				case '\r':
+					nl_state = transitions_r[nl_state];
+					break;
+				case '\n':
+					nl_state = transitions_n[nl_state];
+					break;
+				default:
+					nl_state = 0;
+					break;
+			}
+			if(nl_state == 4)
+			{
+				received--;
+				break;
+			}
+		}
+
+		if(nl_state == 4)
+		{
+			*header_size = *received_size - received;
+			break;
+		}
+	}
+
+	return CHIAKI_ERR_SUCCESS;
+}
+
+CHIAKI_EXPORT ChiakiErrorCode chiaki_send_recv_http_header_psn(ChiakiRudp rudp, ChiakiLog *log,
+	uint16_t *remote_counter, char *send_buf, size_t send_buf_size,
+	char *buf, size_t buf_size, size_t *header_size, size_t *received_size)
+{
+	// 0 = ""
+	// 1 = "\r"
+	// 2 = "\r\n"
+	// 3 = "\r\n\r"
+	// 4 = "\r\n\r\n" (final)
+	int nl_state = 0;
+	static const int transitions_r[] = { 1, 1, 3, 1 };
+	static const int transitions_n[] = { 0, 2, 0, 4 };
+
+	*received_size = 0;
+	int received;
+	RudpMessage message;
+	ChiakiErrorCode err;
+	err = chiaki_rudp_send_recv(rudp, &message, (uint8_t *)send_buf, send_buf_size, *remote_counter, SESSION_MESSAGE, CTRL_MESSAGE, 2, HTTP_PSN_SEND_RECV_TRIES);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		CHIAKI_LOGE(log, "Didn't receive http session message response");
+		return err;
+	}
+	// VitaPlay 0.1.31 (chiaki-ng 6fd9082): the answer must fit, and hold a whole header.
+	if(message.data_size < 2 || message.data_size - 2 > buf_size)
+	{
+		CHIAKI_LOGE(log, "Http session message response of %u bytes doesn't fit in %u", (unsigned)message.data_size, (unsigned)buf_size);
+		chiaki_rudp_message_pointers_free(&message);
+		return CHIAKI_ERR_BUF_TOO_SMALL;
+	}
+	received = message.data_size - 2;
+	// NOTE: the "+2" payload offset assumed here is wrong for CTRL subtypes 0x12/0x26, which carry
+	// their payload at offsets 8/6 respectively (see rudp_packet_type_data_offset() in ctrl.c). This is
+	// a pre-existing upstream bug (regist works despite it) and is intentionally left alone in this pass.
+	memcpy(buf, message.data + 2, received);
+	*remote_counter = message.remote_counter;
+	chiaki_rudp_message_pointers_free(&message);
+
+	if(received == 0)
+		return CHIAKI_ERR_DISCONNECTED;
+
+	*received_size += received;
+	CHIAKI_LOGV(log, "Rudp http header recv: copied %d bytes, received_size=%u", received, (unsigned)*received_size);
+	for(; received > 0; buf++, received--)
+	{
+		switch(*buf)
+		{
+			case '\r':
+				nl_state = transitions_r[nl_state];
+				break;
+			case '\n':
+				nl_state = transitions_n[nl_state];
+				break;
+			default:
+				nl_state = 0;
+				break;
+		}
+		if(nl_state == 4)
+		{
+			received--;
+			break;
+		}
+	}
+
+	if(nl_state != 4)
+	{
+		CHIAKI_LOGE(log, "Http session message response has no complete header");
+		return CHIAKI_ERR_INVALID_RESPONSE;
+	}
+	*header_size = *received_size - received;
+	CHIAKI_LOGV(log, "Rudp http header recv: header_size=%u received_size=%u", (unsigned)*header_size, (unsigned)*received_size);
+
+	return CHIAKI_ERR_SUCCESS;
+}

@@ -1,0 +1,247 @@
+#include "context.h"
+#include "host_constants.h"
+#include "host_feedback.h"
+#include "host_loss_profile.h"
+#include "ui/ui_connect_failure.h"
+#include "ui/ui_console_status.h"
+#include "video.h"
+
+#include <psp2/kernel/processmgr.h>
+#include <chiaki/streamconnection.h>
+
+#define LOSS_ALERT_DURATION_US (5 * 1000 * 1000ULL)
+#define LOSS_RECOVERY_WINDOW_US (8 * 1000 * 1000ULL)
+#define UNRECOVERED_FRAME_THRESHOLD 3
+/* Latency investigation (item 5): NET_UNSTABLE banner used to fire on literally any
+ * frames_lost > 0 (with only a 500ms debounce in video_overlay.c), far too sensitive for
+ * a user-facing indicator. Mirrors UNRECOVERED_FRAME_THRESHOLD's existing streak pattern
+ * above rather than inventing a new mechanism. */
+#define NET_UNSTABLE_BANNER_THRESHOLD 3
+/* Code review fix: host_handle_loss_event() is only ever called from host_callbacks.c
+ * inside `if (frames_lost > 0)`, so the streak can only ever grow -- without an explicit
+ * decay it is a session-lifetime accumulator, not a "recent burst" streak, and three
+ * isolated single-frame blips minutes apart would eventually fire the banner exactly as
+ * wrongly as the pre-fix "any loss" behavior. If no loss event has landed for longer than
+ * this window, treat the next one as the start of a fresh streak. 2s is long enough to
+ * span a couple of the 200ms congestion-control reporting intervals (so a genuine short
+ * burst still accumulates across report boundaries) but short enough that unrelated
+ * blips minutes apart don't compound. */
+#define NET_UNSTABLE_BANNER_DECAY_US (2 * 1000 * 1000ULL)
+#define LOSS_COUNTER_SATURATED_WINDOW_FRAMES (1u << 0)
+#define LOSS_COUNTER_SATURATED_BURST_FRAMES (1u << 1)
+
+void host_set_hint(VitaChiakiHost *host, const char *msg, bool is_error, uint64_t duration_us) {
+  if (!host)
+    return;
+
+  if (msg && msg[0]) {
+    sceClibSnprintf(host->status_hint, sizeof(host->status_hint), "%s", msg);
+    host->status_hint_is_error = is_error;
+    uint64_t now_us = sceKernelGetProcessTimeWide();
+    host->status_hint_expire_us = duration_us ? (now_us + duration_us) : 0;
+    /* A failure the user must act on opens the "Could not connect" popup; a message the app is
+     * retrying through (some are flagged as errors) stays status text only. */
+    if (ui_console_hint_is_failure(msg, is_error))
+      ui_connect_failure_post(host, msg);
+  } else {
+    host->status_hint[0] = '\0';
+    host->status_hint_is_error = false;
+    host->status_hint_expire_us = 0;
+    if (is_error)
+      ui_connect_failure_clear(host);
+  }
+}
+
+void host_request_decoder_resync(const char *reason) {
+  if (!context.stream.session_init)
+    return;
+  if (context.stream.fast_restart_active) {
+    LOGD("Decoder resync skipped (%s): restart in progress", reason ? reason : "unspecified");
+    return;
+  }
+  ChiakiStreamConnection *stream_connection = &context.stream.session.stream_connection;
+  ChiakiErrorCode err = chiaki_stream_connection_request_idr(stream_connection);
+  if (err == CHIAKI_ERR_SUCCESS) {
+    LOGD("Decoder resync requested (%s)", reason ? reason : "unspecified");
+  } else {
+    LOGE("Failed to request decoder resync (%s): %s", reason ? reason : "unspecified",
+         chiaki_error_string(err));
+  }
+}
+
+void host_handle_unrecovered_frame_loss(int32_t frames_lost, bool frame_recovered) {
+  if (frames_lost <= 0) {
+    context.stream.unrecovered_frame_streak = 0;
+    return;
+  }
+
+  if (frame_recovered) {
+    context.stream.unrecovered_frame_streak = 0;
+    return;
+  }
+
+  context.stream.unrecovered_frame_streak += (uint32_t)frames_lost;
+  if (context.stream.unrecovered_frame_streak < UNRECOVERED_FRAME_THRESHOLD)
+    return;
+
+  context.stream.unrecovered_frame_streak = 0;
+  if (context.stream.fast_restart_active || context.stream.stop_requested)
+    return;
+
+  uint64_t now_us = sceKernelGetProcessTimeWide();
+  context.stream.loss_alert_until_us = now_us + LOSS_ALERT_DURATION_US;
+  host_request_decoder_resync("unrecovered frame");
+}
+
+void host_handle_takion_overflow(void) {
+  // NOTE (this is a live no-op, NOT dead code -- it IS called, from
+  // host_metrics_update_latency() in vita/src/host_metrics.c): the overflow
+  // condition is observed and logged but no corrective action is taken here
+  // today.
+  LOGD("Takion overflow reported (drop_events=%u, total_packets=%u) — no action taken",
+       context.stream.takion_drop_events, context.stream.takion_drop_packets);
+}
+
+void host_handle_loss_event(int32_t frames_lost, bool frame_recovered) {
+  if (frames_lost <= 0) {
+    // Defensive: the current (and only) caller in host_callbacks.c already guards with
+    // `if (frames_lost > 0)`, so this branch is not reachable today. Kept in case a future
+    // caller invokes this function directly with frames_lost <= 0 — the streak should not
+    // survive that either. The streak's real reset mechanism is the decay check below.
+    context.stream.net_unstable_banner_streak = 0;
+    return;
+  }
+
+  uint64_t now_us = sceKernelGetProcessTimeWide();
+
+  // Item 5 fix (code review): decay the streak when loss events have been absent for a
+  // while, so this behaves like a "recent burst" counter instead of a session-lifetime
+  // total. See NET_UNSTABLE_BANNER_DECAY_US above for why.
+  if (context.stream.net_unstable_banner_streak > 0 &&
+      context.stream.net_unstable_last_loss_us != 0 &&
+      now_us - context.stream.net_unstable_last_loss_us > NET_UNSTABLE_BANNER_DECAY_US) {
+    context.stream.net_unstable_banner_streak = 0;
+  }
+  context.stream.net_unstable_last_loss_us = now_us;
+
+  context.stream.frame_loss_events++;
+  context.stream.total_frames_lost += (uint32_t)frames_lost;
+
+  // Item 5: require a short streak of accumulated loss before surfacing the banner,
+  // instead of firing on the very first lost frame. Everything else in this function
+  // (loss window/burst accounting and the recovery escalation below) is unchanged.
+  context.stream.net_unstable_banner_streak += (uint32_t)frames_lost;
+  if (context.stream.net_unstable_banner_streak >= NET_UNSTABLE_BANNER_THRESHOLD) {
+    context.stream.net_unstable_banner_streak = 0;
+    context.stream.loss_alert_until_us = now_us + LOSS_ALERT_DURATION_US;
+  }
+
+  if (metrics_log_on() && context.stream.frame_loss_events != context.stream.logged_loss_events) {
+    LOGD("Frame loss — %d frame(s) dropped (recovered=%s)", frames_lost,
+         frame_recovered ? "yes" : "no");
+    context.stream.logged_loss_events = context.stream.frame_loss_events;
+  }
+
+  LossDetectionProfile loss_profile = host_loss_profile_for_mode(context.config.latency_mode);
+  host_adjust_loss_profile_with_metrics(&loss_profile);
+
+  if (context.stream.loss_window_start_us == 0 ||
+      now_us - context.stream.loss_window_start_us > loss_profile.window_us) {
+    context.stream.loss_window_start_us = now_us;
+    context.stream.loss_window_event_count = 0;
+    context.stream.loss_window_frame_accum = 0;
+    context.stream.loss_counter_saturated_mask = 0;
+  }
+
+  context.stream.loss_window_frame_accum = host_saturating_add_u32_report(
+      context.stream.loss_window_frame_accum, (uint32_t)frames_lost, "loss_window_frame_accum",
+      LOSS_COUNTER_SATURATED_WINDOW_FRAMES);
+
+  if (frames_lost >= (int32_t)loss_profile.min_frames) {
+    context.stream.loss_window_event_count++;
+  }
+
+  uint64_t burst_window_us = loss_profile.burst_window_us;
+  if (context.stream.loss_burst_start_us == 0 ||
+      now_us - context.stream.loss_burst_start_us > burst_window_us) {
+    context.stream.loss_burst_start_us = now_us;
+    context.stream.loss_burst_frame_accum = 0;
+    context.stream.loss_counter_saturated_mask = 0;
+  }
+  context.stream.loss_burst_frame_accum =
+      host_saturating_add_u32_report(context.stream.loss_burst_frame_accum, (uint32_t)frames_lost,
+                                     "loss_burst_frame_accum", LOSS_COUNTER_SATURATED_BURST_FRAMES);
+  uint32_t burst_frames = context.stream.loss_burst_frame_accum;
+  uint32_t window_frames = context.stream.loss_window_frame_accum;
+  uint32_t window_events = context.stream.loss_window_event_count;
+  uint64_t burst_elapsed_us =
+      context.stream.loss_burst_start_us ? (now_us - context.stream.loss_burst_start_us) : 0;
+
+  if (metrics_log_on()) {
+    float burst_ms = burst_elapsed_us ? ((float)burst_elapsed_us / 1000.0f) : 0.0f;
+    LOGD("Loss accumulators — drop=%d, window_frames=%u, events=%u, burst_frames=%u (%.1f ms)",
+         frames_lost, window_frames, window_events, burst_frames, burst_ms);
+  }
+
+  bool hit_burst_threshold =
+      context.stream.loss_burst_frame_accum >= loss_profile.burst_frame_threshold;
+
+  bool hit_frame_threshold = context.stream.loss_window_frame_accum >= loss_profile.frame_threshold;
+  bool hit_event_threshold = context.stream.loss_window_event_count >= loss_profile.event_threshold;
+  bool sustained_loss = hit_burst_threshold || (hit_event_threshold && hit_frame_threshold);
+
+  if (!sustained_loss) {
+    return;
+  }
+
+  context.stream.loss_window_event_count = 0;
+  context.stream.loss_window_start_us = now_us;
+  context.stream.loss_window_frame_accum = 0;
+  context.stream.loss_burst_frame_accum = 0;
+  context.stream.loss_counter_saturated_mask = 0;
+  context.stream.loss_burst_start_us = 0;
+
+  const char *trigger = hit_burst_threshold
+                            ? "burst threshold"
+                            : (hit_frame_threshold ? "frame threshold" : "event threshold");
+  if (metrics_log_on()) {
+    float window_s = (float)loss_profile.window_us / 1000000.0f;
+    LOGD("Loss gate reached (%s, %u events / %u frames in %.1fs)", trigger, window_events,
+         window_frames, window_s);
+  }
+
+  if (context.stream.stop_requested || context.stream.fast_restart_active)
+    return;
+
+  if (context.stream.loss_recovery_window_start_us == 0 ||
+      now_us - context.stream.loss_recovery_window_start_us > LOSS_RECOVERY_WINDOW_US) {
+    context.stream.loss_recovery_window_start_us = now_us;
+    context.stream.loss_recovery_gate_hits = 0;
+  }
+
+  context.stream.loss_recovery_gate_hits++;
+  if (metrics_log_on()) {
+    LOGD("Loss recovery gate stage=%u trigger=%s action=inspect",
+         context.stream.loss_recovery_gate_hits, trigger);
+  }
+  if (context.stream.loss_recovery_gate_hits == 1) {
+    if (metrics_log_on()) {
+      LOGD("Loss recovery action=idr_only trigger=%s", trigger);
+    }
+    host_request_decoder_resync("packet-loss gate");
+    if (context.active_host) {
+      host_set_hint(context.active_host, "Packet loss burst — requesting keyframe", false,
+                    HINT_DURATION_KEYFRAME_US);
+    }
+    return;
+  }
+
+  host_request_decoder_resync("packet-loss follow-up");
+  // NOTE (not DEAD-CODE -- no unreachable branch exists here today):
+  // resetting to 1 rather than incrementing means loss_recovery_gate_hits can
+  // only ever be 1 or 2 on any given call -- a hypothetical "tier 3" branch
+  // keyed on gate_hits >= 3 would be unreachable by construction if one were
+  // added. PR #249 attempted to add such a tier and was closed. Flagging here
+  // so a future attempt doesn't repeat that mistake.
+  context.stream.loss_recovery_gate_hits = 1;
+}

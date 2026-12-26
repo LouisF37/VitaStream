@@ -4,3 +4,18 @@
 [submodule "third_party/inih"]
 	path = third_party/inih
 	url = https://github.com/benhoyt/inih.git
+[submodule "ps5/third-party/nanopb"]
+	path = ps5/third-party/nanopb
+	url = https://github.com/nanopb/nanopb.git
+[submodule "ps5/third-party/curl"]
+	path = ps5/third-party/curl
+	url = https://github.com/curl/curl
+[submodule "ps5/third-party/jerasure"]
+	path = ps5/third-party/jerasure
+	url = https://github.com/thestr4ng3r/jerasure
+[submodule "ps5/third-party/gf-complete"]
+	path = ps5/third-party/gf-complete
+	url = https://github.com/thestr4ng3r/gf-complete
+[submodule "ps5/vita/third_party/tomlc99"]
+	path = ps5/vita/third_party/tomlc99
+	url = https://github.com/cktan/tomlc99.git
