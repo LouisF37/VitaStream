@@ -26,7 +26,7 @@
 #define PATH_LEN 512
 #define MAX_FILE 16384   /* a PEM key or certificate is about 1.7 KB */
 
-/* Not a secret: it only made the passphrase VitaStream's own. */
+/* Not a secret: it only made the passphrase VitaMoon's own. */
 static const char k_salt[] = "VitaMoon pairing key v1";
 
 #define PASSPHRASE_LEN (SHA256_DIGEST_LENGTH * 2)

@@ -1,17 +1,18 @@
-"""Draws VitaMoon's logo and every image made from it.
+"""Draws VitaStream's logo and every image made from it.
 
     python3 tools/art/make_brand.py
 
-The mark is a disc with a V cut out of its top (V for Vita, the disc for the
-moon), its left edge in shade like a moon in its phases. The wordmark is
+The mark brings the two apps together: VitaMoon's disc, its left edge in shade like a
+moon in its phases, with VitaPlay's play sign cut out of it and its wave across the
+bottom. The wordmark is
 Poppins Bold (SIL Open Font License), turned into outlines so that no font is
 needed to show the SVGs. Needs Pillow, fontTools, rsvg-convert and the Poppins
 and Inter Display fonts (fonts-poppins / fonts-inter, or Google Fonts).
 
 Writes:
-  docs/assets/vitamoon-icon.svg, -icon.png       rounded icon (README, 512 px)
-  docs/assets/vitamoon-logo-dark.svg, -light.svg mark and stacked wordmark, for dark / light pages
-  docs/assets/vitamoon-social.png               1280x640 preview for the GitHub repository
+  docs/assets/vitastream-icon.svg, -icon.png       rounded icon (README, 512 px)
+  docs/assets/vitastream-logo-dark.svg, -light.svg mark and stacked wordmark, for dark / light pages
+  docs/assets/vitastream-social.png               1280x640 preview for the GitHub repository
   sce_sys/icon0.png                             LiveArea bubble, 128x128 (the shell crops a circle)
   sce_sys/livearea/contents/startup.png         LiveArea gate, 280x158
   sce_sys/livearea/contents/bg.png              LiveArea background, 840x500
@@ -40,40 +41,51 @@ NAVY_BOTTOM = '#0A1C3D'  # bottom right
 NAVY_PAGE = '#0B1E40'    # dark backgrounds
 MOON = '#F4F7FC'         # the lit disc
 SHADE = '#B4CBEA'        # its shaded edge
-ACCENT = '#8CC4FF'       # "MOON" on dark (the interface's accent, lighter)
+WATER = '#6DB4FF'        # below the wave
+ACCENT = '#8CC4FF'       # "STREAM" on dark (the interface's accent, lighter)
 INK = '#0B1E40'          # "VITA" on light
 ACCENT_ON_LIGHT = '#2A6FD6'
 
 
 # ---------------------------------------------------------------- geometry
 
-def mark_outline(cx=50.0, cy=52.0, r=34.0, ax=50.0, ay=70.0, alpha=30.0):
-    """The disc of radius r at (cx, cy) minus a V whose point is at (ax, ay)
-    and whose sides lean alpha degrees from the vertical. 100-unit box."""
-    a = math.radians(alpha)
-    dy = ay - cy
-    t = dy * math.cos(a) + math.sqrt((dy * math.cos(a)) ** 2 - dy * dy + r * r)
-    lx, ly = ax - t * math.sin(a), ay - t * math.cos(a)
-    rx = ax + t * math.sin(a)
-    return f'M{lx:.3f},{ly:.3f} A{r},{r} 0 1 0 {rx:.3f},{ly:.3f} L{ax},{ay} Z'
+def play_outline(cx=50.5, cy=45.0, size=14.5, radius=4.5):
+    """The play sign: a triangle pointing right, its corners rounded."""
+    points = [(cx - size * 0.5, cy - size * 0.866), (cx + size, cy), (cx - size * 0.5, cy + size * 0.866)]
+    path = []
+    for i, corner in enumerate(points):
+        def toward(other):
+            length = math.hypot(other[0] - corner[0], other[1] - corner[1])
+            return (corner[0] + (other[0] - corner[0]) * radius / length, corner[1] + (other[1] - corner[1]) * radius / length)
+        start, end = toward(points[i - 1]), toward(points[(i + 1) % 3])
+        path.append(f'{"L" if i else "M"}{start[0]:.2f},{start[1]:.2f} Q{corner[0]:.2f},{corner[1]:.2f} {end[0]:.2f},{end[1]:.2f}')
+    return ' '.join(path) + ' Z'
 
 
-MARK = mark_outline()
+def below_wave(dy):
+    """What is under the wave, moved down by dy."""
+    return (f'M10,{70 + dy} C24,{63 + dy} 36,{63 + dy} 50,{68 + dy} S76,{74 + dy} 90,{65 + dy} L90,100 L10,100 Z')
+
+
+DISC = 'M16,52 A34,34 0 1 1 84,52 A34,34 0 1 1 16,52 Z'
+PLAY = play_outline()
 # The shaded edge: between the disc's left side and an ellipse through its top
 # and bottom (a waxing gibbous moon).
 SHADE_PATH = 'M50,18 A12,34 0 0 0 50,86 A34,34 0 0 1 50,18 Z'
 _ids = [0]
 
 
-def mark_svg(x, y, size, moon=MOON, shade=SHADE):
+def mark_svg(x, y, size, moon=MOON, shade=SHADE, water=WATER):
     """The mark in a size x size box at (x, y)."""
     _ids[0] += 1
-    cid = f'vm{_ids[0]}'
+    n = _ids[0]
     s = size / 100.0
     return (f'<g transform="translate({x:.2f},{y:.2f}) scale({s:.4f})">'
-            f'<clipPath id="{cid}"><path d="{MARK}"/></clipPath>'
-            f'<g clip-path="url(#{cid})"><rect width="100" height="100" fill="{moon}"/>'
-            f'<path d="{SHADE_PATH}" fill="{shade}"/></g></g>')
+            f'<mask id="sky{n}"><rect width="100" height="100" fill="#fff"/>'
+            f'<path d="{PLAY}" fill="#000"/><path d="{below_wave(-3)}" fill="#000"/></mask>'
+            f'<clipPath id="sea{n}"><path d="{below_wave(1)}"/></clipPath>'
+            f'<g mask="url(#sky{n})"><path d="{DISC}" fill="{moon}"/><path d="{SHADE_PATH}" fill="{shade}"/></g>'
+            f'<path d="{DISC}" fill="{water}" clip-path="url(#sea{n})"/></g>')
 
 
 def text_outline(font_file, text, x, baseline, size, tracking=0.0):
@@ -105,19 +117,19 @@ def gradient(gid, top=NAVY_TOP, bottom=NAVY_BOTTOM):
 
 
 def stacked_wordmark(x, top, height, first, second):
-    """VITA over MOON, cap tops at `top`, block `height` tall. Returns svg, width."""
+    """VITA over STREAM, cap tops at `top`, block `height` tall. Returns svg, width."""
     gap = height * 0.22
     size = (height - gap) / 2 / (cap_height(FONT_WORD, 1.0))
     cap = cap_height(FONT_WORD, size)
     track = size * 0.05
     d1, w1 = text_outline(FONT_WORD, 'VITA', x, top + cap, size, track)
-    d2, w2 = text_outline(FONT_WORD, 'MOON', x, top + 2 * cap + gap, size, track)
+    d2, w2 = text_outline(FONT_WORD, 'STREAM', x, top + 2 * cap + gap, size, track)
     return f'<path d="{d1}" fill="{first}"/><path d="{d2}" fill="{second}"/>', max(w1, w2)
 
 
 def line_wordmark(x, baseline, size, first, second):
     d1, w1 = text_outline(FONT_WORD, 'Vita', x, baseline, size)
-    d2, w2 = text_outline(FONT_WORD, 'Moon', x + w1, baseline, size)
+    d2, w2 = text_outline(FONT_WORD, 'Stream', x + w1, baseline, size)
     return f'<path d="{d1}" fill="{first}"/><path d="{d2}" fill="{second}"/>', w1 + w2
 
 
@@ -148,8 +160,8 @@ def logo(dark):
     disc_top, disc_h = 18 * mark_size / 100, 68 * mark_size / 100
     words, w = stacked_wordmark(mark_size + 18, disc_top, disc_h, first, second)
     if not dark:
-        # On a light page the disc is ink with a lighter edge, the V shows the page.
-        body = mark_svg(0, 0, mark_size, moon=moon, shade='#3B5C8F') + words
+        # On a light page the disc is ink with a lighter edge, the play sign shows the page.
+        body = mark_svg(0, 0, mark_size, moon=moon, shade='#3B5C8F', water=ACCENT_ON_LIGHT) + words
     else:
         body = mark_svg(0, 0, mark_size, moon=moon, shade=shade) + words
     width = math.ceil(mark_size + 18 + w + 4)
@@ -166,24 +178,39 @@ def social():
     cap = cap_height(FONT_WORD, words_size)
     base = 300 + cap / 2
     words, _ = line_wordmark(x0 + mark_size * 0.93 + 36, base, words_size, MOON, ACCENT)
-    tag, tw = text_outline(FONT_TAG, 'Moonlight game streaming for the PS Vita', 0, 0, 40)
-    tag, _ = text_outline(FONT_TAG, 'Moonlight game streaming for the PS Vita', (w - tw) / 2, 470, 40)
+    tag, tw = text_outline(FONT_TAG, 'The games of your PC and of your PS5, on the PS Vita', 0, 0, 40)
+    tag, _ = text_outline(FONT_TAG, 'The games of your PC and of your PS5, on the PS Vita', (w - tw) / 2, 470, 40)
     body = (f'<rect width="{w}" height="{h}" fill="url(#bgs)"/>'
             + mark_svg(x0, 300 - mark_size * 0.52, mark_size) + words
             + f'<path d="{tag}" fill="#A9BCD8"/>')
     return svg_doc(w, h, body, gradient('bgs', '#163E78', '#08162F'))
 
 
+def ribbons(w, h, opacity):
+    """The waves of VitaPlay, faint, across the lower half."""
+    out = ''
+    for i, (base, amp, thick, shift) in enumerate(((0.66, 0.07, 0.10, 0.0), (0.74, 0.09, 0.13, 2.1), (0.84, 0.06, 0.09, 4.0))):
+        top, low = [], []
+        for k in range(41):
+            x = w * k / 40
+            y = h * (base + amp * math.sin(x / w * 7.0 + shift) + amp * 0.3 * math.sin(x / w * 15.0 + shift))
+            t = h * thick * (1 + 0.4 * math.sin(x / w * 5.0 + shift))
+            top.append(f'{x:.1f},{y - t / 2:.1f}')
+            low.append(f'{x:.1f},{y + t / 2:.1f}')
+        out += f'<polygon points="{" ".join(top + low[::-1])}" fill="#8CC4FF" fill-opacity="{opacity * (1 + 0.3 * i):.3f}"/>'
+    return out
+
+
 def startup():
     w, h = 280, 158
-    size = 40
+    size = 31
     words, ww = line_wordmark(0, 0, size, MOON, ACCENT)
-    mark_size = 62
+    mark_size = 56
     total = mark_size * 0.86 + 10 + ww
     x0 = (w - total) / 2 - mark_size * 0.07
     cap = cap_height(FONT_WORD, size)
     words, _ = line_wordmark(x0 + mark_size * 0.93 + 10, h / 2 + cap / 2, size, MOON, ACCENT)
-    body = (f'<rect width="{w}" height="{h}" fill="url(#bgg)"/>'
+    body = (f'<rect width="{w}" height="{h}" fill="url(#bgg)"/>' + ribbons(w, h, 0.07)
             + mark_svg(x0, h / 2 - mark_size * 0.52, mark_size) + words)
     return svg_doc(w, h, body, gradient('bgg'))
 
@@ -192,7 +219,7 @@ def livearea_bg():
     """Calm background: the LiveArea writes the title over it. A large, faint
     mark on the right."""
     w, h = 840, 500
-    body = (f'<rect width="{w}" height="{h}" fill="url(#bgl)"/>'
+    body = (f'<rect width="{w}" height="{h}" fill="url(#bgl)"/>' + ribbons(w, h, 0.05)
             + f'<g opacity="0.10">{mark_svg(470, 40, 420, moon="#FFFFFF", shade="#9DB6D9")}</g>')
     return svg_doc(w, h, body, gradient('bgl', '#143769', '#050E20'))
 
@@ -268,11 +295,11 @@ def write_png(rel, img, vita=False):
 
 
 def main():
-    write_svg('docs/assets/vitamoon-icon.svg', icon())
-    write_png('docs/assets/vitamoon-icon.png', render(icon(), 512, 512))
-    write_svg('docs/assets/vitamoon-logo-dark.svg', logo(dark=True))
-    write_svg('docs/assets/vitamoon-logo-light.svg', logo(dark=False))
-    write_png('docs/assets/vitamoon-social.png', render(social(), 1280, 640).convert('RGB'))
+    write_svg('docs/assets/vitastream-icon.svg', icon())
+    write_png('docs/assets/vitastream-icon.png', render(icon(), 512, 512))
+    write_svg('docs/assets/vitastream-logo-dark.svg', logo(dark=True))
+    write_svg('docs/assets/vitastream-logo-light.svg', logo(dark=False))
+    write_png('docs/assets/vitastream-social.png', render(social(), 1280, 640).convert('RGB'))
     write_png('sce_sys/icon0.png', render(bubble(), 128, 128), vita=True)
     write_png('sce_sys/livearea/contents/startup.png', render(startup(), 280, 158), vita=True)
     write_png('sce_sys/livearea/contents/bg.png', render(livearea_bg(), 840, 500), vita=True)

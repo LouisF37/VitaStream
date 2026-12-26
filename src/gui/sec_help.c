@@ -58,17 +58,17 @@ static const topic k_topics[] = {
     {N_("Sessions"), N_("They say what went wrong. A lower bitrate often helps.")}}},
   {N_("Add a PS5"), {
     {N_("On the console"), N_("Settings, System, Remote Play: turn it on.")},
-    {N_("PS5, then Add a PS5"), N_("VitaStream finds it by itself, or type its address.")},
+    {N_("PS5, then Add a PS5"), N_("VitaStream finds your console by itself, or type its address.")},
     {N_("The code"), N_("On the console: Remote Play, Link Device. Eight digits, once.")},
-    {N_("From rest mode"), N_("System, Power Saving, Rest Mode: stay connected, and turn on from the network.")}}},
+    {N_("From rest mode"), N_("Rest Mode: let it be turned on from the network.")}}},
   {N_("During a PS5 game"), {
-    {N_("In-game menu"), N_("L + R + START, or its corner of the screen")},
+    {N_("In-game menu"), N_("L + R + START, or three fingers on the screen")},
     {N_("PS button"), N_("In the menu of the game, or on a corner you choose.")},
     {N_("L2, R2, L3, R3"), N_("The pad at the back. Settings, PS5, Buttons.")},
     {N_("Quit"), N_("In-game menu, Leave the game, twice.")}}},
   {N_("PS5 away from home"), {
-    {N_("Through PlayStation"), N_("Sign in once, in PS5, PlayStation account. Nothing to open on the box.")},
-    {N_("Direct link"), N_("Quicker, if the box lets it in: TCP 9295, UDP 9296, 9297, 9302, 9303.")},
+    {N_("Through PlayStation"), N_("Sign in once: PS5, PlayStation account. Nothing else to do.")},
+    {N_("Direct link"), N_("On the box: TCP 9295, UDP 9296, 9297, 9302, 9303.")},
     {N_("Its address"), N_("The one of your box: options of the PS5, Direct link.")},
     {N_("Rest mode"), N_("The console must allow it to be turned on from the network.")}}},
   {N_("About"), {{NULL, NULL}}},

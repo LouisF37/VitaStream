@@ -191,10 +191,10 @@ static const struct {
   {1024, 576, N_("Reduced by the Vita")},
   {1152, 648, N_("Reduced by the Vita")},
   {1280, 540, N_("For a 21:9 screen on the PC")},
-  {1280, 720, N_("Reduced by the Vita, more work for it")},
-  {1366, 768, N_("Reduced by the Vita, more work for it")},
-  {1600, 900, N_("Reduced by the Vita, much more work")},
-  {1920, 1080, N_("Reduced by the Vita, much more work")},
+  {1280, 720, N_("Reduced by the Vita, more work")},
+  {1366, 768, N_("Reduced by the Vita, more work")},
+  {1600, 900, N_("Reduced, much more work")},
+  {1920, 1080, N_("Reduced, much more work")},
 };
 #define SIZE_COUNT ((int)(sizeof(k_sizes) / sizeof(k_sizes[0])))
 static bool size_ok[SIZE_COUNT];
@@ -409,17 +409,17 @@ static void values_of(int id, values *v) {
       break;
     }
     case S_CONTROLLER:
-      add(v, 2, "PlayStation", tr("With the touch pad and the motion sensors"), true, config.controller_type);
-      add(v, 1, "Xbox", tr("For the games that only know this one"), false, config.controller_type);
+      add(v, 2, "PlayStation", tr("Touch pad and motion sensors"), true, config.controller_type);
+      add(v, 1, "Xbox", tr("For games that know only this"), false, config.controller_type);
       break;
     case S_TOUCH:
-      add(v, 0, tr("Touch pad"), tr("Slide to move the pointer, tap to click"), true, config.touchscreen_mode);
+      add(v, 0, tr("Touch pad"), tr("Slide: pointer, tap: click"), true, config.touchscreen_mode);
       add(v, 1, tr("PlayStation touch pad"), tr("The one of the PlayStation controller"), false, config.touchscreen_mode);
       add(v, 2, tr("Direct"), tr("The pointer goes where you touch"), false, config.touchscreen_mode);
       add(v, 3, tr("Pen tablet"), tr("For drawing (Sunshine only)"), false, config.touchscreen_mode);
       break;
     case S_REAR:
-      add(v, 1, "L2 R2 L3 R3", tr("L2 and R2 at the top, L3 and R3 below"), true, config.rear_touch);
+      add(v, 1, "L2 R2 L3 R3", tr("L2, R2 at the top, L3, R3 below"), true, config.rear_touch);
       add(v, 0, tr("Off"), tr("The back of the Vita is ignored"), false, config.rear_touch);
       break;
     case S_KEYBOARD:
@@ -1106,15 +1106,61 @@ static int hints(theme_hint_item *out) {
 const section section_settings = {"settings", enter, NULL, draw, act, hints};
 
 #ifdef UI_PREVIEW
-/* The preview shows every row's card and list of values, to find the texts
- * that do not fit. */
-int settings_preview_rows(int which_tab) {
-  open_tab(which_tab);
-  return list.count;
+/* The preview shows every row's card, then its list of values down to the last, to find
+ * the texts that do not fit. */
+void preview_inject(unsigned buttons);
+
+static void preview_look(void) {
+  for (int i = 0; i < 2; i++) {
+    kit_begin();
+    section_settings.draw(true);
+    kit_end();
+  }
 }
-void settings_preview_all_sizes(void) {
+
+static void preview_list(void (*open)(void)) {
+  for (int i = 0; i < 14; i++)
+    preview_inject(SCE_CTRL_DOWN);
+  preview_inject(SCE_CTRL_CIRCLE);
+  open();
+  /* what was not read by a list is read here */
+  for (int i = 0; i < 40; i++) {
+    kit_input in;
+    kit_begin();
+    kit_end();
+    kit_read(&in);
+  }
+}
+
+void settings_preview_walk(void) {
   for (int i = 0; i < SIZE_COUNT; i++)
     size_ok[i] = true;
   probed = true;
+  for (int t = 0; t < TAB_COUNT; t++) {
+    if (t == TAB_PS5)
+      continue;
+    open_tab(t);
+    for (int r = 0; r < list.count; r++) {
+      list.at = r;
+      preview_look();
+      const setting *s = selected();
+      if (s->kind == ROW_SWITCH) {
+        flip(s->id);
+        preview_look();
+        flip(s->id);
+      } else if (s->kind == ROW_LIST) {
+        preview_list(choose);
+      } else {
+        choose();
+        config.enable_front_touchzones = true;
+        for (int k = 0; k < page_list.count; k++) {
+          page_list.at = k;
+          preview_look();
+          preview_list(page_choose);
+        }
+        shown_page = PAGE_TABS;
+      }
+    }
+  }
 }
 #endif

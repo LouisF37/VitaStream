@@ -253,7 +253,7 @@ static advice explain(const ps5_failure *f) {
     a.text = tr("Check that Remote Play is on in its settings. If it goes on, pair it again in its options.");
   } else if (psn == PS5_TRY_BLOCKED) {
     snprintf(a.title, sizeof(a.title), "%s", tr("This Wi-Fi blocks the way to your PS5"));
-    a.text = tr("Try the hotspot of your phone. For good: open the ports of the PS5 on your box at home (Help, Away from home).");
+    a.text = tr("Try the hotspot of your phone. For good: open the ports of the PS5 on your box at home (Help, PS5 away from home).");
   } else if (psn == PS5_TRY_PSN_WAIT) {
     snprintf(a.title, sizeof(a.title), "%s", tr("PlayStation asks to wait"));
     a.text = tr("Too many tries in a short time. Try again a little later.");
@@ -290,7 +290,7 @@ static then say_failure(const ps5_failure *f) {
     case PS5_WHY_ROUTES: {
       advice a = explain(f);
       snprintf(title, sizeof(title), "%s", a.title);
-      snprintf(text, sizeof(text), "%s\n%s: %s\n%s: %s\n%s: %s", a.text, ps5_route_text(PS5_ROUTE_HOME),
+      snprintf(text, sizeof(text), "%s\n%s \xC2\xB7 %s\n%s \xC2\xB7 %s\n%s \xC2\xB7 %s", a.text, ps5_route_text(PS5_ROUTE_HOME),
                try_text(f->tries[PS5_ROUTE_HOME]), ps5_route_text(PS5_ROUTE_DIRECT), try_text(f->tries[PS5_ROUTE_DIRECT]),
                ps5_route_text(PS5_ROUTE_PSN), try_text(f->tries[PS5_ROUTE_PSN]));
       if (a.sign_in) {
@@ -370,9 +370,9 @@ static void say_test(void) {
   tenths(r.off.shown_x10, r.on.shown_x10, shown, sizeof(shown));
   tenths(r.off.uneven_x10, r.on.uneven_x10, uneven, sizeof(uneven));
   tenths(r.off.freezes_x10, r.on.freezes_x10, freezes, sizeof(freezes));
-  const char *verdict = r.verdict == PS5_TEST_BETTER ? tr("Better on: keep it.")
-                        : r.verdict == PS5_TEST_WORSE ? tr("Better off.")
-                        : r.verdict == PS5_TEST_MIXED ? tr("On, one thing gets better and another worse: your choice.")
+  const char *verdict = r.verdict == PS5_TEST_BETTER ? tr("Better with it: keep it.")
+                        : r.verdict == PS5_TEST_WORSE ? tr("Better without it.")
+                        : r.verdict == PS5_TEST_MIXED ? tr("With it, one thing gets better and another worse: your choice.")
                                                       : tr("No real difference in this game.");
   snprintf(text, sizeof(text), tr("Without it (%d min) / with it (%d min):\nDelay on the Vita: %d / %d ms\nPictures a second: %s\nUneven seconds in 10 min: %s\nFreezes in 10 min: %s\n%s"),
            r.off.minutes, r.on.minutes, r.off.delay_ms, r.on.delay_ms, shown, uneven, freezes, verdict);
@@ -384,6 +384,35 @@ static void say_test(void) {
 }
 
 /* ---------------- all of it ---------------- */
+
+/* The last session, or a try given up, still closes: a few seconds, and the connection
+ * starts by itself. Any other answer ends the wait; so does the player. */
+#define CLOSING_US       (25 * 1000000ULL)
+#define CLOSING_AGAIN_US (300 * 1000ULL)
+
+static ps5_go connect_once_closed(const uint8_t mac[PS5_MAC_LEN], ps5_route route) {
+  const SceUInt64 since = sceKernelGetProcessTimeWide();
+  SceUInt64 asked = since;
+  ps5_go go = ps5_connect(mac, route);
+  while (go == PS5_GO_CLOSING) {
+    kit_input in;
+    kit_read(&in);
+    if (kit_cancel(&in))
+      break;
+    ps5_tick();   /* it is what closes it */
+    SceUInt64 now = sceKernelGetProcessTimeWide();
+    if (now - since > CLOSING_US) {
+      kit_toast("%s", tr("The last session does not close: try again in a moment"));
+      break;
+    }
+    if (now - asked > CLOSING_AGAIN_US) {
+      asked = now;
+      go = ps5_connect(mac, route);
+    }
+    kit_busy(tr("One moment: the last session is still closing"));
+  }
+  return go;
+}
 
 void ps5_play(const uint8_t mac[PS5_MAC_LEN], ps5_route route) {
   ps5_console all[PS5_MAX];
@@ -410,11 +439,9 @@ void ps5_play(const uint8_t mac[PS5_MAC_LEN], ps5_route route) {
   bool gone = false, played = false;
   vitapower_lend_clocks();   /* the engine sets its own as soon as it starts */
   for (;;) {
-    ps5_go go = ps5_connect(mac, route);
-    if (go == PS5_GO_CLOSING) {
-      kit_toast("%s", tr("One moment: the last session is still closing"));
+    ps5_go go = connect_once_closed(mac, route);
+    if (go == PS5_GO_CLOSING)
       break;
-    }
     if (go == PS5_GO) {
       if (!gone) {
         gone = true;

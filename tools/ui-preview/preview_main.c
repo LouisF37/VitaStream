@@ -515,7 +515,7 @@ static void scenario_update(void) {
   fake_all();
   const char *end = getenv("PREVIEW_UPDATE");
   char name[64];
-  PRESS(O, DN, DN, DN, DN, DN, X, UP);
+  PRESS(O, DN, DN, DN, DN, DN, X, DN, DN, DN, DN, DN, DN, DN, DN);
   if (!end)
     snap("update_1_about");
   PRESS(X);
@@ -729,37 +729,12 @@ static void scenario_settings(void) {
 /* Every row of every tab, its card, then its list of values: the texts that do
  * not fit are reported (kit_text, theme_text_fit). */
 static void scenario_settings_all(void) {
-  extern int settings_preview_rows(int tab);
-  extern void settings_preview_all_sizes(void);
-  settings_preview_all_sizes();
+  extern void settings_preview_walk(void);
   config.enable_motion_controls = true;
-  fake_all();
-  PRESS(O, DN, DN, DN, DN, X);
-  for (int t = 0; t < 6; t++) {
-    if (t == 3) {   /* the PS5's own rows: scenario_ps5_settings_all */
-      preview_press(RTR);
-      continue;
-    }
-    int n = settings_preview_rows(t);
-    for (int r = 0; r < n; r++) {
-      preview_wait(3);
-      if (t != 0 || r != 1) {   /* not the language */
-        preview_press(X);       /* a switch, or the list of its values */
-        for (int k = 0; k < 11; k++) preview_press(DN);
-        preview_press(O);
-        for (int k = 0; k < 24; k++) preview_press(UP);
-        preview_press(X);       /* back as it was, whatever it was */
-        preview_press(O);
-        preview_press(X);
-        for (int k = 0; k < 24; k++) preview_press(UP);
-      }
-      for (int k = 0; k <= r; k++) preview_press(DN);
-    }
-    preview_press(RTR);
-  }
-  settings_preview_rows(0);
-  preview_wait(2);
-  shell_run();
+  setenv("PREVIEW_PS5", "1", 0);
+  fake_hosts();
+  preview_idle_tail(1000000);
+  settings_preview_walk();
 }
 
 static void scenario_help(void) {
@@ -1057,27 +1032,10 @@ static void scenario_ps5_settings(void) {
 }
 
 static void scenario_ps5_settings_all(void) {
-  extern int ps5_settings_preview(int page);
-  extern void ps5_settings_preview_at(int at);
-  extern int settings_preview_rows(int tab);
+  extern void ps5_settings_preview_walk(void);
   setenv("PREVIEW_PS5", "1", 0);
-  for (int page = 0, n; (n = ps5_settings_preview(page)) > 0; page++) {
-    for (int at = 0; at < n; at++) {
-      ps5_settings_preview_at(at);
-      for (int f = 0; f < 2; f++) {
-        kit_begin();
-        ps5_settings_draw(true);
-        kit_end();
-      }
-      kit_input confirm = {.pressed = SCE_CTRL_CROSS, .tap = -1};
-      preview_press(DN);
-      for (int k = 0; k < 9; k++) preview_press(DN);
-      preview_press(O);
-      if (page != 0 || at < 9)       /* not the pages: they are walked one by one */
-        ps5_settings_act(&confirm, false);
-      preview_wait(1);
-    }
-  }
+  preview_idle_tail(1000000);
+  ps5_settings_preview_walk();
 }
 
 /* Adding a console, signing in, starting, losing the picture, and what went wrong. */

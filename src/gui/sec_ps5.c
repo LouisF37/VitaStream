@@ -53,7 +53,7 @@ const char *ps5_state_text(const ps5_console *c) {
   static char closing[48];
   switch (c->state) {
     case PS5_LOOKING: return tr("Looking...");
-    case PS5_READY: return tr("Ready");
+    case PS5_READY: return tr("Powered on");
     case PS5_REST_MODE: return tr("Rest mode");
     case PS5_AWAY: return tr("Away");
     case PS5_NOT_HERE: return tr("Not here");

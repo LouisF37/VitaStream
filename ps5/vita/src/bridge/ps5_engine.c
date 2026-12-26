@@ -243,10 +243,20 @@ ps5_import ps5_imported(void) {
   return s_import;
 }
 
+#define REST_WAIT_US (3 * 1000 * 1000ULL)
+
 void ps5_rest(void) {
   if (!s_started || s_resting)
     return;
   s_resting = true;
+  /* A game that has just ended is let go first: only this thread does it, and it will not come
+   * back here before the end of the PC's game. */
+  const uint64_t give_up = sceKernelGetProcessTimeWide() + REST_WAIT_US;
+  while (context.stream.session_finalize_pending && sceKernelGetProcessTimeWide() < give_up) {
+    host_finalize_deferred_session();
+    if (context.stream.session_finalize_pending)
+      sceKernelDelayThread(10 * 1000);
+  }
   if (context.discovery_enabled)
     stop_discovery();
 }
@@ -658,6 +668,7 @@ ps5_go ps5_connect(const uint8_t mac[PS5_MAC_LEN], ps5_route route) {
     return PS5_GO_FAILED;
   }
   vita_clocks_apply(context.config.speed);
+  ui_set_vblank_wait(true); /* as the menus left it; the PC's engine changes it without telling this one */
   const bool at_rest = (host->type & DISCOVERED) && host->discovery_state &&
                        host->discovery_state_snapshot == CHIAKI_DISCOVERY_HOST_STATE_STANDBY;
   if (at_rest && first == HOST_ROUTE_LOCAL) {

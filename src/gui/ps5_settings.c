@@ -122,17 +122,17 @@ static const row k_rows[] = {
    N_("In Smooth, a game at 30 pictures a second sends each one twice: shows it once. Less delay in those games, less even movement.")},
   {PAGE_TESTS, ROW_SWITCH, PS5_SET_DECODER_CATCHUP, N_("Decoder catch-up"),
    N_("When the decoder stays one picture behind after a burst, skips one to catch up: about 8 ms less.")},
-  {PAGE_TESTS, ROW_SWITCH, PS5_SET_PLAIN_PICTURE, N_("Picture without smoothing"),
+  {PAGE_TESTS, ROW_SWITCH, PS5_SET_PLAIN_PICTURE, N_("Unsmoothed picture"),
    N_("The edges of the menus need a smoothing that the game does not. The same picture, for half the work.")},
   {PAGE_TESTS, ROW_LIST, PS5_SET_DRAW_MARGIN, N_("Drawing margin"),
-   N_("The time Late drawing keeps to draw a picture. With 5 ms, turn on Picture without smoothing.")},
+   N_("The time Late drawing keeps to draw a picture. With 5 ms, turn on Unsmoothed picture.")},
   {PAGE_TESTS, ROW_SWITCH, PS5_SET_FAST_DISPLAY, N_("Faster display"),
    N_("Takes each picture as soon as the decoder has it, and sends the buttons as soon as they are read: 1 or 2 ms less.")},
   {PAGE_TESTS, ROW_SWITCH, PS5_SET_LIGHT_RECEIVE, N_("Light reception"),
    N_("The same work on each packet for far less of the processor. For the high bitrates. From the next game.")},
   {PAGE_TESTS, ROW_LIST, PS5_SET_SPEED, N_("Speed"),
    N_("Processor and graphics chip during the game. Lower is cooler and lasts longer. From the next game.")},
-  {PAGE_TESTS, ROW_SWITCH, PS5_SET_DAMAGE_REPORTS, N_("Repeat the damage reports"),
+  {PAGE_TESTS, ROW_SWITCH, PS5_SET_DAMAGE_REPORTS, N_("Repeat damage reports"),
    N_("With Go on after a loss, tells the PS5 again after half a second that the picture is still damaged.")},
   {PAGE_TESTS, ROW_SWITCH, PS5_SET_FAST_CONNECT, N_("Faster connection"),
    N_("Starts as soon as the PS5 accepts: about 2 s less at home, half the time through PlayStation.")},
@@ -257,7 +257,7 @@ static void values_of(ps5_setting s, values *v) {
       break;
     case PS5_SET_LOSS_REPORTS:
       add(v, tr("All"), tr("Every lost packet"), false);
-      add(v, tr("Sustained"), tr("Only while over 5 % is lost for 10 s"), false);
+      add(v, tr("Sustained"), tr("Only when 10 s lose over 5 %"), false);
       add(v, tr("None"), tr("Never: to measure only"), false);
       break;
     case PS5_SET_RELAUNCH_PCT:
@@ -272,7 +272,7 @@ static void values_of(ps5_setting s, values *v) {
       break;
     case PS5_SET_DRAW_MARGIN:
       add(v, "7 ms", tr("As until now"), false);
-      add(v, "5 ms", tr("A fresher picture, less time to draw it"), false);
+      add(v, "5 ms", tr("Fresher, less time to draw"), false);
       break;
     case PS5_SET_SPEED:
       add(v, "444 / 222 MHz", tr("As until now"), true);
@@ -538,14 +538,42 @@ int ps5_settings_hints(theme_hint_item *out) {
 }
 
 #ifdef UI_PREVIEW
-/* The preview walks through every row. */
-int ps5_settings_preview(int which) {
-  if (which >= PAGE_COUNT)
-    return 0;
-  open_page((page_kind)which);
-  return list.count;
+/* The preview shows every row's card, then its values, to find the texts that do not fit. */
+void preview_inject(unsigned buttons);
+
+static void preview_look(void) {
+  for (int i = 0; i < 2; i++) {
+    kit_begin();
+    ps5_settings_draw(true);
+    kit_end();
+  }
 }
-void ps5_settings_preview_at(int at) {
-  list.at = at;
+
+void ps5_settings_preview_walk(void) {
+  for (int p = 0; p < PAGE_COUNT; p++) {
+    open_page((page_kind)p);
+    for (int r = 0; r < list.count; r++) {
+      list.at = r;
+      preview_look();
+      const row *here = selected();
+      if (here->kind == ROW_SWITCH) {
+        ps5_set((ps5_setting)here->what, !ps5_get((ps5_setting)here->what));
+        preview_look();
+        ps5_set((ps5_setting)here->what, !ps5_get((ps5_setting)here->what));
+      } else if (here->kind == ROW_LIST || here->kind == ROW_KEY) {
+        for (int i = 0; i < 14; i++)
+          preview_inject(SCE_CTRL_DOWN);
+        preview_inject(SCE_CTRL_CIRCLE);
+        choose();
+        /* what was not read by a list is read here */
+        for (int i = 0; i < 40; i++) {
+          kit_input in;
+          kit_begin();
+          kit_end();
+          kit_read(&in);
+        }
+      }
+    }
+  }
 }
 #endif

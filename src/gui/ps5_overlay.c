@@ -230,7 +230,7 @@ static void draw_measure(void) {
     written_n = m.n;
     if (m.state == PS5_MEASURE_RUNNING) {
       snprintf(lines[0], sizeof(lines[0]), tr("Delay test: %u of %u"), m.n, m.wanted);
-      snprintf(lines[1], sizeof(lines[1]), "%s", tr("In a menu of the PS5, press left or right about once a second."));
+      snprintf(lines[1], sizeof(lines[1]), "%s", tr("In a menu of the PS5, press left or right once a second."));
       snprintf(lines[2], sizeof(lines[2]), "%s", tr("To stop: menu, Tests, Measure the delay."));
     } else if (m.state == PS5_MEASURE_DONE) {
       snprintf(lines[0], sizeof(lines[0]), tr("From the press to the picture: %u ms"), m.total_ms);

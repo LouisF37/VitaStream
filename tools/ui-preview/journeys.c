@@ -121,17 +121,17 @@ static const journey k_journeys[] = {
 
   /* Help, About: a new version is offered, downloaded, installed, started */
   {"j_update", PC_IDLE,
-   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}}, {"update", {W, W, W, W, W, W, X}}, {"alert", {X}}},
+   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, DN, DN, DN, X}}, {"update", {W, W, W, W, W, W, X}}, {"alert", {X}}},
    {{0}},
    {"games", "help", "update 1", "update", "update 4", "update 6", "restart", "alert: The new version is installed"}},
 
   /* ... "Later": nothing is downloaded; and not while a game is paused */
   {"j_update_later", PC_IDLE,
-   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}}, {"update", {W, W, W, W, W, W, LT, X}}},
+   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, DN, DN, DN, X}}, {"update", {W, W, W, W, W, W, LT, X}}},
    {{0}},
    {"games", "help", "update 1", "update"}},
   {"j_update_paused", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, DN, DN, DN, X}},
     {"update", {W, W, W, W, W, W, X}}, {"alert", {X, O}}},
    {{AT_PLAYING, 3000, DO_PAUSE}},
    {"games", "start", "launch 1000", "connect", "games", "help", "update 1", "update", "alert: A game is paused"}},
@@ -400,7 +400,7 @@ static const journey k_journeys[] = {
 
   /* VitaStream closes on a paused game: the stream ends, the game stays open. */
   {"j_quit_vitastream_while_paused", PC_IDLE,
-   {{"games", {X}}, {"games", {O, UP, X}}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, DN, DN, X}}},
    {{AT_PLAYING, 3000, DO_PAUSE}},
    {"games", "start", "launch 1000", "connect", "games", "stop"}},
 
