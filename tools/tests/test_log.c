@@ -76,13 +76,13 @@ int main(void) {
   /* Log files: one per run, dated; the newest LOG_KEEP_RUNS kept (log_files.h) */
   char name[64];
   log_file_name(name, sizeof(name), 2026, 11, 17, 0, 53, 7);
-  CHECK(strcmp(name, "vitamoon-20261117-005307.log") == 0, "a run's log is named after its start");
+  CHECK(strcmp(name, "vitastream-20261117-005307.log") == 0, "a run's log is named after its start");
   CHECK(log_file_stamp(name) && strncmp(log_file_stamp(name), "20261117-005307", 15) == 0,
         "its stamp is read back");
-  CHECK(!log_file_stamp("vitamoon.log") && !log_file_stamp("vitamoon.1.log") &&
-            !log_file_stamp("vitamoon-2026111-005307.log") && !log_file_stamp("vitamoon-20261117-005307.txt") &&
-            !log_file_stamp("vitamoon-20261117x005307.log") && !log_file_stamp("session-20261117-005307.log") &&
-            !log_file_stamp("vitamoon-2026111a-005307.log"),
+  CHECK(!log_file_stamp("vitastream.log") && !log_file_stamp("vitastream.1.log") &&
+            !log_file_stamp("vitastream-2026111-005307.log") && !log_file_stamp("vitastream-20261117-005307.txt") &&
+            !log_file_stamp("vitastream-20261117x005307.log") && !log_file_stamp("session-20261117-005307.log") &&
+            !log_file_stamp("vitastream-2026111a-005307.log"),
         "other names are not logs of a run");
   static char names[128][48];
   static const char *list[128];
@@ -95,7 +95,7 @@ int main(void) {
     list[files] = names[files]; files++;
   }
   snprintf(names[files], sizeof(names[files]), "notes.txt"); list[files] = names[files]; files++;
-  snprintf(names[files], sizeof(names[files]), "vitamoon.log"); list[files] = names[files]; files++;
+  snprintf(names[files], sizeof(names[files]), "vitastream.log"); list[files] = names[files]; files++;
   int marked = log_prune_choose(list, files, LOG_KEEP_RUNS - 1, del);
   bool right = marked == 4;
   for (int i = 0; i < files; i++) {

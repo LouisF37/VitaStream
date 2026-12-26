@@ -26,7 +26,7 @@ int sceKernelGetOpenPsId(SceKernelOpenPsId *id) {
 }
 void log_write(int level, const char *tag, const char *fmt, ...) {}
 
-static char folder[] = "/tmp/vitamoon-identity-XXXXXX";
+static char folder[] = "/tmp/vitastream-identity-XXXXXX";
 
 static const char *path(const char *name) {
   static char p[4][256];
@@ -210,7 +210,7 @@ int main(void) {
   gs_identity_free(&b);
 
   /* no folder to write in */
-  CHECK(gs_identity_load("/tmp/vitamoon-no-such-folder", &b) == GS_FAILED && !b.cert, "a pair that cannot be written is not used");
+  CHECK(gs_identity_load("/tmp/vitastream-no-such-folder", &b) == GS_FAILED && !b.cert, "a pair that cannot be written is not used");
 
   gs_identity_free(&a);
   free(cert);

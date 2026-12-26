@@ -179,7 +179,7 @@ int http_request_cancelable(char *url, PHTTP_DATA d, long t, bool (*cancel)(void
 
 int main(void) {
   TEST_BEGIN("pairing with a PC");
-  char folder[] = "/tmp/vitamoon-pair-XXXXXX", path[64];
+  char folder[] = "/tmp/vitastream-pair-XXXXXX", path[64];
   if (!mkdtemp(folder) || !mkcert_generate(&pc_cert, &pc_key))
     return 1;
   SERVER_DATA server = {0};

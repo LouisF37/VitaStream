@@ -1,6 +1,6 @@
 /*
  * Start-up screen: the timeline of src/gui/splash_logic.h (which picture of
- * the moon is shown while VitaMoon loads, when it becomes the mark, where the
+ * the moon is shown while VitaStream loads, when it becomes the mark, where the
  * mark and the name go) against the top bar's real layout (theme.h).
  */
 #include "test.h"
@@ -16,7 +16,7 @@
 #define DISC_X1 (94.0f / MOON_CELL)
 #define DISC_Y0 (31.0f / MOON_CELL)
 #define DISC_Y1 (97.0f / MOON_CELL)
-/* "VitaMoon" in Poppins at 34 px is 160 px wide; capitals are about 0.74 of
+/* "VitaStream" in Poppins at 34 px is 160 px wide; capitals are about 0.74 of
  * the size above the baseline. Widths around it are tried too. */
 #define NAME_WIDTH_34 160.0f
 

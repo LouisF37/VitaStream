@@ -83,6 +83,7 @@ typedef struct {
   bool can_wake;               /* its network address is known */
   const char *vita_ip;         /* the Vita is on another network */
   bool no_pc;                  /* the first launch */
+  bool ps5;                    /* a PS5 is paired */
   bool bad_key;                /* the pairing files are there and cannot be read */
   int saved_display;           /* the display the settings file must have at the end, 0: not looked at */
   bool still_paired;           /* the PC must still be in the list, paired, at the end */
@@ -107,7 +108,7 @@ static const journey k_journeys[] = {
 
   /* a bad session lowers the bitrate of its game with one button; the others keep theirs */
   {"j_lower_bitrate", PC_IDLE,
-   {{"games", {O, DN, DN, X}}, {"sessions", {DN, DN, DN, DN, SQ, X}}, {"sessions", {UP, UP, UP, X}}},
+   {{"games", {O, DN, DN, DN, X}}, {"sessions", {DN, DN, DN, DN, SQ, X}}, {"sessions", {UP, UP, UP, X}}},
    {{AT_PLAYING, 3000, DO_PC_ENDS, 1}, {AT_PLAYING, 3000, DO_PC_ENDS, 1}},
    {"games", "sessions", "start", "launch 1007", "bitrate 6000", "connect", "stop", "sessions",
     "start", "launch 1000", "bitrate 8000", "connect", "stop", "sessions"}},
@@ -120,17 +121,17 @@ static const journey k_journeys[] = {
 
   /* Help, About: a new version is offered, downloaded, installed, started */
   {"j_update", PC_IDLE,
-   {{"games", {O, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, X}}, {"update", {W, W, W, W, W, W, X}}, {"alert", {X}}},
+   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}}, {"update", {W, W, W, W, W, W, X}}, {"alert", {X}}},
    {{0}},
    {"games", "help", "update 1", "update", "update 4", "update 6", "restart", "alert: The new version is installed"}},
 
   /* ... "Later": nothing is downloaded; and not while a game is paused */
   {"j_update_later", PC_IDLE,
-   {{"games", {O, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, X}}, {"update", {W, W, W, W, W, W, LT, X}}},
+   {{"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}}, {"update", {W, W, W, W, W, W, LT, X}}},
    {{0}},
    {"games", "help", "update 1", "update"}},
   {"j_update_paused", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, X}}, {"help", {DN, DN, DN, DN, DN, X}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, DN, X}}, {"help", {UP, X}},
     {"update", {W, W, W, W, W, W, X}}, {"alert", {X, O}}},
    {{AT_PLAYING, 3000, DO_PAUSE}},
    {"games", "start", "launch 1000", "connect", "games", "help", "update 1", "update", "alert: A game is paused"}},
@@ -236,19 +237,19 @@ static const journey k_journeys[] = {
 
   /* the settings changed during a pause need a new stream (here the Paced display): offered */
   {"j_settings_during_pause_restart", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, X, RTR, X, DN, DN, X, O, UP, UP, UP, X, X}}, {"pick"}, {"confirm", {X}}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, X, RTR, DN, DN, X, DN, DN, X, O, UP, UP, UP, UP, X, X}}, {"pick"}, {"confirm", {X}}},
    {{AT_PLAYING, 3000, DO_PAUSE}, {AT_PLAYING, 3000, DO_PC_ENDS, 1}},
    {"games", "start", "launch 1000", "connect", "games", "games", "confirm: Some settings need a new stream", "start", "stop",
     "resume 1000", "connect", "stop", "games"}},
 
   {"j_settings_during_pause_no_restart", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, X, RTR, X, DN, DN, X, O, UP, UP, UP, X, X}}, {"pick"}, {"confirm", {LT, X}}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, X, RTR, DN, DN, X, DN, DN, X, O, UP, UP, UP, UP, X, X}}, {"pick"}, {"confirm", {LT, X}}},
    {{AT_PLAYING, 3000, DO_PAUSE}, {AT_PLAYING, 3000, DO_PC_ENDS, 1}},
    {"games", "start", "launch 1000", "connect", "games", "games", "confirm: *", "stop", "games"}},
 
   /* another display, Smooth or Lowest latency: it follows in the same stream, nothing is asked */
   {"j_display_during_pause", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, X, RTR, X, DN, X, O, UP, UP, UP, X, X}}, {"pick"}},
+   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, X, RTR, DN, DN, X, DN, X, O, UP, UP, UP, UP, X, X}}, {"pick"}},
    {{AT_PLAYING, 3000, DO_PAUSE}, {AT_PLAYING, 3000, DO_PC_ENDS, 1}},
    {"games", "start", "launch 1000", "connect", "games", "games", "display 1", "stop", "games"}},
 
@@ -386,9 +387,9 @@ static const journey k_journeys[] = {
 
   /* The first launch: found, paired, tested, then its first game. */
   {"j_first_launch", {.answers = true, .paired = false, .pair_result = GS_OK},
-   {{"find", {X}}, {"test", {W, W, W, X}}, {"games", {W, X}}},
+   {{"confirm", {LT, X}}, {"find", {X}}, {"test", {W, W, W, X}}, {"games", {W, X}}},
    {{AT_PLAYING, 3000, DO_PC_ENDS, 1}},
-   {"find", "open 192.168.1.24:47989", "pair", "test", "games", "start", "launch 1000", "connect", "stop", "games"},
+   {"confirm: What do you want to play on first?", "find", "open 192.168.1.24:47989", "pair", "test", "games", "start", "launch 1000", "connect", "stop", "games"},
    .no_pc = true},
 
   /* A PC of the list added again, which no longer knows this Vita, then given up: it stays as it was. */
@@ -397,11 +398,25 @@ static const journey k_journeys[] = {
    {{0}},
    {"games", "find", "pair", "find"}, .still_paired = true},
 
-  /* VitaMoon closes on a paused game: the stream ends, the game stays open. */
-  {"j_quit_vitamoon_while_paused", PC_IDLE,
-   {{"games", {X}}, {"games", {O, DN, DN, DN, DN, DN, X}}},
+  /* VitaStream closes on a paused game: the stream ends, the game stays open. */
+  {"j_quit_vitastream_while_paused", PC_IDLE,
+   {{"games", {X}}, {"games", {O, UP, X}}},
    {{AT_PLAYING, 3000, DO_PAUSE}},
    {"games", "start", "launch 1000", "connect", "games", "stop"}},
+
+  /* the first launch, a PS5 first: the way in of the consoles, and nothing asks for a PC */
+  {"j_first_launch_ps5", PC_IDLE,
+   {{"confirm", {X}}, {"ps5_add", {O}}},
+   {{0}},
+   {"confirm: What do you want to play on first?", "ps5_add", "games"},
+   .no_pc = true},
+
+  /* a PS5 with a game of the PC paused: its stream ends first, the game stays open */
+  {"j_ps5_while_paused", PC_IDLE,
+   {{"games", {X}}, {"games", {RT, X}}, {"confirm", {X}}},
+   {{AT_PLAYING, 3000, DO_PAUSE}},
+   {"games", "start", "launch 1000", "connect", "games", "confirm: A game of the PC is paused", "stop"},
+   .ps5 = true},
 };
 #define JOURNEY_COUNT ((int)(sizeof(k_journeys) / sizeof(k_journeys[0])))
 
@@ -671,13 +686,15 @@ bool journey_run(const char *name) {
     }
     bad_key(cur->bad_key);
     if (cur->saved_display) {
-      static char path[] = PREVIEW_KEY_DIR "/vitamoon.conf";
+      static char path[] = PREVIEW_KEY_DIR "/vitastream.conf";
       config_path = path;
     }
+    if (cur->ps5)
+      setenv("PREVIEW_PS5", "1", 1);
     config.away = cur->away;
     config_apply_auto_bitrate(&config);
     g_host_status[0].status = cur->pc.answers ? HOST_ONLINE : HOST_OFFLINE;
-    shell_run();   /* ends with the preview (the idle tail), or when VitaMoon is quit */
+    shell_run();   /* ends with the preview (the idle tail), or when VitaStream is quit */
     exit(0);
   }
   return false;

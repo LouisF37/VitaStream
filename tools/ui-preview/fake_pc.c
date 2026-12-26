@@ -9,6 +9,7 @@
  * listener callbacks on the calling thread as moonlight-common-c does.
  */
 #include "preview.h"
+#include "fake_ps5.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -84,6 +85,8 @@ int LiStartConnection(PSERVER_INFORMATION server, PSTREAM_CONFIGURATION config, 
                       void *audio_context, int audio_flags) {
   if (stream_open)
     preview_record("connect while a stream is open");
+  if (!preview_ps5_resting)
+    preview_record("unexpected: the PS5's engine does not rest");
   /* Sunshine's RTSP server only knows a session prepared by launch or resume */
   if (!preview_pc.session_ready) {
     preview_record("connect refused: no launch or resume before");

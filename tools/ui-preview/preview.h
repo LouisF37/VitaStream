@@ -17,7 +17,7 @@ void preview_spend(unsigned int us);
 #include <stdbool.h>
 
 /* Pairing keys of the fake PCs, made once by libgamestream and kept. */
-#define PREVIEW_KEY_DIR "/tmp/vitamoon-preview-keys"
+#define PREVIEW_KEY_DIR "/tmp/vitastream-preview-keys"
 
 /* The PC the menus talk to (fake_pc.c). Journeys set it up before they start. */
 typedef struct {

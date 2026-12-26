@@ -15,11 +15,13 @@ import subprocess
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-SKIPPED = ('third_party/', 'assets/', 'src/font.c', 'tools/dev/private_check.py')   # font.c: its authors' notice
+SKIPPED = ('third_party/', 'assets/', 'src/font.c', 'tools/dev/private_check.py',   # font.c: its authors' notice
+           'ps5/third-party/', 'ps5/vita/third_party/', 'ps5/lib/src/vl_rbsp.h')     # ... and theirs
 ALLOWED = {
     '8.8.8.8', '1.2.3.4',                                           # a public address, any
     '100.63.0.1', '100.128.0.1', '172.15.0.1', '172.32.0.1',        # just outside the private ranges
     '3.23.0.74',                                                    # Sunshine's version
+    '8.2.5.2', '7.12.12.2', '224.0.0.0',                            # paragraphs of two standards, and a range
     '00:00:00:00:00:00', 'aa:bb:cc:dd:ee:ff', 'a4:bb:6d:00:1f:09',  # made up
     'noreply@anthropic.com',
     'example.duckdns.org', 'b.duckdns.org', 'x.duckdns.org', 'myhome.ddns.net', 'x.ddns.net',

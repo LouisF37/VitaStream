@@ -37,6 +37,8 @@
 #include "gui/add_pc.h"
 #include "gui/settings.h"
 #include "gui/say.h"
+#include "gui/ps5_ui.h"
+#include "fake_ps5.h"
 #include "report.h"
 #include "gui/moon.h"
 #include "gui/splash.h"
@@ -129,6 +131,8 @@ device_info_t *append_device(device_info_t *info) {
 }
 int ime_dialog_string(char *text, const char *title, const char *def) { return -1; }
 int ime_dialog_number(char *text, const char *title, const char *def) { return -1; }
+int ime_dialog_link(char *text, size_t size, const char *title) { return -1; }
+const char *check_dir_migrated_from(void) { return getenv("PREVIEW_IMPORTED") ? "ux0:data/vitamoon" : NULL; }
 bool vitavideo_initialized(void) { return false; }
 bool vitavideo_decoder_delay_used(void) { return false; }
 void vitapower_config(CONFIGURATION c) {}
@@ -250,7 +254,7 @@ static vita2d_texture *fake_cover(int app_id) {
   cover_round_corners(data, BOXART_W, BOXART_H, stride, COVER_RADIUS_TEX);
   return tex;
 }
-void boxart_cover_dir(PSERVER_DATA server, char *out, size_t len) { snprintf(out, len, "%s", "ux0:data/vitamoon/boxart/AA-BB-CC-DD-EE-FF"); }
+void boxart_cover_dir(PSERVER_DATA server, char *out, size_t len) { snprintf(out, len, "%s", "ux0:data/vitastream/boxart/AA-BB-CC-DD-EE-FF"); }
 vita2d_texture *boxart_load_texture(const char *dir, int app_id, bool *blank) { *blank = false; return fake_cover(app_id); }
 bool stream_stats_read_last(int app_id, stream_last_session *out) { return false; }
 
@@ -356,7 +360,7 @@ static void fake_games(void) {
   mkdir(PREVIEW_KEY_DIR, 0777);
   mkdir(PREVIEW_KEY_DIR "/MINI-PC", 0777);
   FILE *f = fopen(PREVIEW_KEY_DIR "/MINI-PC/games.txt", "w");
-  fprintf(f, "%s\ncovers\tux0:data/vitamoon/boxart/AA-BB-CC-DD-EE-FF\n", GAMES_HEADER);
+  fprintf(f, "%s\ncovers\tux0:data/vitastream/boxart/AA-BB-CC-DD-EE-FF\n", GAMES_HEADER);
   for (int i = 0; i < 8; i++)
     fprintf(f, "game\t%d\t%s\n", k_games[i].id, k_games[i].name);
   fclose(f);
@@ -511,7 +515,7 @@ static void scenario_update(void) {
   fake_all();
   const char *end = getenv("PREVIEW_UPDATE");
   char name[64];
-  PRESS(O, DN, DN, DN, DN, X, DN, DN, DN, DN, DN);
+  PRESS(O, DN, DN, DN, DN, DN, X, UP);
   if (!end)
     snap("update_1_about");
   PRESS(X);
@@ -563,8 +567,8 @@ static void scenario_games_open(void) {
   snap("open_6_other_game");
   PRESS(O);
   PRESS(LT, LT);
-  PRESS(DN, DN, DN, DN, DN, DN);
-  snap("open_7_quit_vitamoon");
+  PRESS(DN, DN, DN, DN, DN, DN, DN);
+  snap("open_7_quit_vitastream");
   preview_wait(2);
   shell_run();
 }
@@ -641,7 +645,7 @@ static void scenario_pcs(void) {
 
 static void scenario_sessions(void) {
   fake_all();
-  PRESS(O, DN, DN, X);
+  PRESS(O, DN, DN, DN, X);
   snap("sessions_1_good");
   PRESS(DN, DN);
   snap("sessions_2_away");
@@ -675,7 +679,7 @@ static void scenario_sessions_none(void) {
   preview_wait(6);
   fake_hosts();
   fake_games();
-  PRESS(O, DN, DN, X);
+  PRESS(O, DN, DN, DN, X);
   snap("sessions_none");
   preview_wait(2);
   shell_run();
@@ -684,7 +688,7 @@ static void scenario_sessions_none(void) {
 /* The five tabs, a few lists of values, the two pages with a drawing. */
 static void scenario_settings(void) {
   fake_all();
-  PRESS(O, DN, DN, DN, X);
+  PRESS(O, DN, DN, DN, DN, X);
   snap("settings_1_general");
   PRESS(DN, DN, X);
   snap("settings_2_statistics");
@@ -692,7 +696,7 @@ static void scenario_settings(void) {
   snap("settings_3_statistics_light");
   PRESS(RTR);
   snap("settings_4_picture");
-  PRESS(X);
+  PRESS(DN, DN, X);
   snap("settings_5_display");
   PRESS(O, DN, X);
   snap("settings_6_resolution");
@@ -708,7 +712,7 @@ static void scenario_settings(void) {
   snap("settings_11_corners_on");
   PRESS(X);
   snap("settings_12_corner_action");
-  PRESS(O, O, RTR);
+  PRESS(O, O, RTR, RTR);
   snap("settings_13_look");
   PRESS(X);
   snap("settings_14_theme");
@@ -730,8 +734,12 @@ static void scenario_settings_all(void) {
   settings_preview_all_sizes();
   config.enable_motion_controls = true;
   fake_all();
-  PRESS(O, DN, DN, DN, X);
-  for (int t = 0; t < 5; t++) {
+  PRESS(O, DN, DN, DN, DN, X);
+  for (int t = 0; t < 6; t++) {
+    if (t == 3) {   /* the PS5's own rows: scenario_ps5_settings_all */
+      preview_press(RTR);
+      continue;
+    }
     int n = settings_preview_rows(t);
     for (int r = 0; r < n; r++) {
       preview_wait(3);
@@ -755,15 +763,16 @@ static void scenario_settings_all(void) {
 }
 
 static void scenario_help(void) {
-  static const char *names[] = {"help_1_pc", "help_2_games", "help_3_during", "help_4_away", "help_5_stutter", "help_6_about"};
+  static const char *names[] = {"help_1_pc", "help_2_games", "help_3_during", "help_4_away", "help_5_stutter", "help_6_ps5",
+                                "help_7_ps5_during", "help_8_ps5_away", "help_9_about"};
   fake_all();
   if (getenv("PREVIEW_VITA_WIFI")) {
     fake_wifi_power_save = 1;
-    PRESS(O, DN, DN, DN, DN, X, DN, DN, DN, DN);
+    PRESS(O, DN, DN, DN, DN, DN, X, DN, DN, DN, DN);
     snap("help_5_stutter_warning");
   } else {
-    PRESS(O, DN, DN, DN, DN, X);
-    for (int i = 0; i < 6; i++) {
+    PRESS(O, DN, DN, DN, DN, DN, X);
+    for (int i = 0; i < 9; i++) {
       snap(names[i]);
       PRESS(DN);
     }
@@ -888,7 +897,7 @@ static void scenario_messages_pairing(void) {
 static void scenario_messages_keyboard(void) {
   snap("message_8_keyboard");
   preview_wait(2);
-  kit_error(tr("The keyboard did not open"), "%s", tr("Close VitaMoon, open it again, then try once more."));
+  kit_error(tr("The keyboard did not open"), "%s", tr("Close VitaStream, open it again, then try once more."));
 }
 
 static void scenario_messages_other(void) {
@@ -906,6 +915,8 @@ static void scenario_messages_other(void) {
 static void scenario_first_launch(void) {
   known_devices.count = 0;
   preview_pc.paired = false;
+  snap("first_0_question");
+  PRESS(LT, X);
   snap("first_1_find");
   PRESS(DN);
   snap("first_2_find_other");
@@ -941,6 +952,268 @@ static void scenario_add_pc_screens(void) {
   add_pc_preview_test(&fair, 1, false, 6000);
   add_pc_preview_test(&poor, 1, false, 4000);
   add_pc_preview_test(&none, 1, false, 0);
+}
+
+/* ---------------- the PS5 ---------------- */
+
+/* Games with a PS5 beside the game of the PC; then without a PC; then nothing at all. */
+static void scenario_ps5_games(void) {
+  setenv("PREVIEW_PS5", "3", 0);
+  if (getenv("PREVIEW_NO_PC")) {
+    preview_wait(6);
+    known_devices.count = 0;
+    if (!strcmp(getenv("PREVIEW_PS5"), "0"))
+      PRESS(LT, LT, X);   /* the question of the first launch: later */
+    snap(strcmp(getenv("PREVIEW_PS5"), "0") ? "ps5_games_4_no_pc" : "ps5_games_5_nothing");
+    preview_wait(2);
+    shell_run();
+    return;
+  }
+  fake_all();
+  snap("ps5_games_1");
+  PRESS(RT);
+  snap("ps5_games_2_selected");
+  PRESS(DN);
+  snap("ps5_games_3_row");
+  PRESS(UP);
+  snap("ps5_games_3_back");
+  preview_wait(2);
+  shell_run();
+}
+
+static void scenario_ps5(void) {
+  setenv("PREVIEW_PS5", "3", 0);
+  fake_all();
+  PRESS(O, DN, DN, X);
+  snap("ps5_1_ready");
+  PRESS(DN);
+  snap("ps5_2_away");
+  PRESS(DN);
+  snap("ps5_3_ps4_not_here");
+  PRESS(DN);
+  snap("ps5_4_add");
+  PRESS(DN);
+  snap("ps5_5_account");
+  PRESS(X);
+  snap("ps5_6_account_options");
+  PRESS(O, UP, UP, UP, UP, TRI);
+  snap("ps5_7_options");
+  PRESS(DN, X);
+  snap("ps5_8_way");
+  PRESS(O, UP, UP, X);
+  snap("ps5_9_forget");
+  preview_wait(2);
+  shell_run();
+}
+
+static void scenario_ps5_sessions(void) {
+  setenv("PREVIEW_PS5", "3", 0);
+  fake_all();
+  PRESS(O, DN, DN, DN, X);
+  snap("ps5_sessions_1_good");
+  PRESS(DN, DN);
+  snap("ps5_sessions_2_away");
+  PRESS(TRI);
+  snap("ps5_sessions_3_options");
+  PRESS(DN, X);
+  snap("ps5_sessions_4_one_console");
+  PRESS(DN, DN);
+  snap("ps5_sessions_5_poor");
+  PRESS(TRI, DN, DN, X);
+  snap("ps5_sessions_6_logs");
+  preview_wait(2);
+  shell_run();
+}
+
+/* Every page of Settings, PS5; then each row, its card and its values. */
+static void scenario_ps5_settings(void) {
+  setenv("PREVIEW_PS5", "1", 0);
+  fake_all();
+  PRESS(O, DN, DN, DN, DN, X, RTR, RTR, RTR);
+  snap("ps5_settings_1");
+  PRESS(X);
+  snap("ps5_settings_2_profile");
+  PRESS(O, DN, DN, DN, X);
+  snap("ps5_settings_3_bitrate");
+  PRESS(O);
+  for (int i = 0; i < 6; i++) preview_press(DN);
+  snap("ps5_settings_4_pages");
+  PRESS(X);
+  snap("ps5_settings_5_buttons");
+  PRESS(DN, X, DN, DN, DN);
+  snap("ps5_settings_6_keys");
+  PRESS(X);
+  snap("ps5_settings_7_key");
+  PRESS(O, O, O, DN, X);
+  snap("ps5_settings_8_network");
+  PRESS(O, DN, X);
+  snap("ps5_settings_9_losses");
+  PRESS(O, DN, DN, DN, X);
+  snap("ps5_settings_10_tests");
+  PRESS(X);
+  snap("ps5_settings_11_auto_test");
+  preview_wait(2);
+  shell_run();
+}
+
+static void scenario_ps5_settings_all(void) {
+  extern int ps5_settings_preview(int page);
+  extern void ps5_settings_preview_at(int at);
+  extern int settings_preview_rows(int tab);
+  setenv("PREVIEW_PS5", "1", 0);
+  for (int page = 0, n; (n = ps5_settings_preview(page)) > 0; page++) {
+    for (int at = 0; at < n; at++) {
+      ps5_settings_preview_at(at);
+      for (int f = 0; f < 2; f++) {
+        kit_begin();
+        ps5_settings_draw(true);
+        kit_end();
+      }
+      kit_input confirm = {.pressed = SCE_CTRL_CROSS, .tap = -1};
+      preview_press(DN);
+      for (int k = 0; k < 9; k++) preview_press(DN);
+      preview_press(O);
+      if (page != 0 || at < 9)       /* not the pages: they are walked one by one */
+        ps5_settings_act(&confirm, false);
+      preview_wait(1);
+    }
+  }
+}
+
+/* Adding a console, signing in, starting, losing the picture, and what went wrong. */
+static void scenario_ps5_screens(void) {
+  extern void ps5_preview_start(const char *name);
+  extern void ps5_preview_lost(const char *name);
+  setenv("PREVIEW_PS5", "1", 0);
+  theme_select(config.theme);
+  preview_snap("ps5_start_1");
+  preview_snap("ps5_start_2_wake");
+  preview_snap("ps5_start_3_psn");
+  preview_snap("ps5_lost");
+  preview_ps5.progress = (ps5_progress){PS5_STEP_LINK, PS5_ROUTE_HOME, 3, 7, 0};
+  ps5_preview_start("PS5 du salon");
+  preview_ps5.progress = (ps5_progress){PS5_STEP_WAKE, PS5_ROUTE_HOME, 1, 7, 0};
+  ps5_preview_start("PS5 du salon");
+  preview_ps5.progress = (ps5_progress){PS5_STEP_LINK, PS5_ROUTE_PSN, 4, 9, 0};
+  ps5_preview_start("PS5 du salon");
+  ps5_preview_lost("PS5 du salon");
+}
+
+/* What went wrong, one message after the other, then the result of an automatic test. */
+static void scenario_ps5_messages(void) {
+  extern void ps5_preview_failure(const ps5_failure *f);
+  extern void ps5_preview_result(void);
+  static const struct { const char *shot; ps5_why why; ps5_try home, direct, psn; } k[] = {
+    {"ps5_why_1_routes", PS5_WHY_ROUTES, PS5_TRY_NOT_HERE, PS5_TRY_NO_ANSWER, PS5_TRY_NOT_SIGNED_IN},
+    {"ps5_why_2_psn", PS5_WHY_ROUTES, PS5_TRY_NOT_HERE, PS5_TRY_BLOCKED, PS5_TRY_PSN_NOT_LISTED},
+    {"ps5_why_3_busy", PS5_WHY_BUSY}, {"ps5_why_4_crashed", PS5_WHY_CRASHED}, {"ps5_why_5_not_back", PS5_WHY_NOT_BACK},
+    {"ps5_why_6_wake", PS5_WHY_WAKE}, {"ps5_why_7_other", PS5_WHY_OTHER}};
+  static const struct { const char *shot; ps5_verdict verdict; } k_results[] = {
+    {"ps5_test_better", PS5_TEST_BETTER}, {"ps5_test_worse", PS5_TEST_WORSE}, {"ps5_test_same", PS5_TEST_SAME},
+    {"ps5_test_mixed", PS5_TEST_MIXED}, {"ps5_test_short", PS5_TEST_TOO_SHORT}};
+  setenv("PREVIEW_PS5", "1", 0);
+  for (int i = 0; i < 12; i++) {
+    snap(i < 7 ? k[i].shot : k_results[i - 7].shot);
+    PRESS(O);
+  }
+  for (int i = 0; i < 7; i++) {
+    ps5_failure f = {.why = k[i].why, .ps5 = true, .mac = {2, 0, 0, 0, 0, 1}, .name = "PS5 du salon", .detail = "Session quit reason 7"};
+    f.tries[PS5_ROUTE_HOME] = k[i].home;
+    f.tries[PS5_ROUTE_DIRECT] = k[i].direct;
+    f.tries[PS5_ROUTE_PSN] = k[i].psn;
+    ps5_preview_failure(&f);
+  }
+  for (int i = 0; i < 5; i++) {
+    preview_ps5.has_result = true;
+    preview_ps5.result = (ps5_test_result){.option = 2, .verdict = k_results[i].verdict, .off = {20, 31, 587, 42, 8}, .on = {10, 17, 591, 40, 7}};
+    ps5_preview_result();
+  }
+}
+
+static void scenario_ps5_add(void) {
+  setenv("PREVIEW_PS5", "0", 0);
+  fake_all();
+  snap("ps5_add_1_found");
+  PRESS(X);
+  snap("ps5_add_2_code");
+  preview_wait(4);
+  ps5_add(NULL);
+}
+
+static void scenario_ps5_sign_in(void) {
+  preview_ps5.psn = PS5_PSN_OUT;
+  snap("ps5_sign_in");
+  preview_wait(4);
+  ps5_sign_in();
+}
+
+/* What goes over the game: the figures, the menu, the alerts, the microphone. */
+static void over_game(void) {
+  for (int i = 0; i < 62; i++) {   /* the figures are read once a second */
+    ui_start();
+    preview_ps5_over_game();
+    ui_end();
+  }
+  static vita2d_texture *game = NULL;
+  if (!game)
+    game = vita2d_load_PNG_file(ASSET_PREFIX "../sce_sys/livearea/contents/bg.png");
+  ui_start();
+  if (game)
+    vita2d_draw_texture_scale(game, 0, 0, 960.0f / 840.0f, 544.0f / 500.0f);
+  preview_ps5_over_game();
+  ui_end();
+}
+
+static void scenario_ps5_overlay(void) {
+  static const char *names[] = {"ps5_over_1_light", "ps5_over_2_full", "ps5_over_3_menu", "ps5_over_4_menu_quit", "ps5_over_5_menu_tests",
+                                "ps5_over_6_reminder", "ps5_over_7_measure", "ps5_over_8_measured", "ps5_over_9_test"};
+  setenv("PREVIEW_PS5", "1", 0);
+  for (int i = 0; i < 16; i++) {
+    char name[32];
+    snprintf(name, sizeof(name), "ps5_alert_%d", i - 8);
+    preview_wait(62);
+    preview_snap(i < 9 ? names[i] : name);
+  }
+  preview_wait(1);
+  ps5_overlay_prepare();
+  ps5_shared shared = {false, true, 1};
+  ps5_figures f = {.console = "PS5 du salon", .played_min = 34, .battery = 68, .battery_min = 190, .shown_fps = 60, .target_fps = 60,
+                   .delay_ms = 27, .round_trip_us = 5400, .received_kbps = 7900, .target_kbps = 8000, .damaged_per_min = 2,
+                   .wifi_percent = 64, .wifi_channel = 6, .playing_ms = 60000};
+  preview_ps5.figures = f;
+  preview_ps5.mic = (ps5_mic_look){PS5_MIC_MUTED, true, 500, 0};
+  ps5_share(&shared);
+  over_game();
+  shared.stats = 2;
+  preview_ps5.mic = (ps5_mic_look){PS5_MIC_ON, false, -1, 0};
+  ps5_share(&shared);
+  over_game();
+  shared.stats = 1;
+  ps5_share(&shared);
+  preview_ps5.menu = (ps5_menu){true, false, PS5_MENU_DISPLAY, 0};
+  over_game();
+  preview_ps5.menu = (ps5_menu){true, true, PS5_MENU_QUIT, 0};
+  over_game();
+  preview_ps5.menu = (ps5_menu){true, false, PS5_MENU_LATE_WAIT, 1};
+  over_game();
+  preview_ps5.menu.open = false;
+  shared.stats = 0;
+  ps5_share(&shared);
+  preview_ps5.figures.playing_ms = 1500;
+  over_game();
+  preview_ps5.figures.playing_ms = 60000;
+  preview_ps5.measure = (ps5_measure){PS5_MEASURE_RUNNING, 7, 20};
+  over_game();
+  preview_ps5.measure = (ps5_measure){PS5_MEASURE_DONE, 20, 20, 78, 46, 5, 27, 61, 104};
+  over_game();
+  preview_ps5.measure.state = PS5_MEASURE_NO;
+  preview_ps5.test = (ps5_auto_test){false, 2, true, 0, true};
+  over_game();
+  preview_ps5.test.just_ended = false;
+  for (int i = 0; i < 7; i++) {
+    preview_ps5.alert = (ps5_alert)(PS5_ALERT_BATTERY_LOW + i);
+    over_game();
+  }
 }
 
 static vita2d_texture *game_picture(void) {
@@ -1068,6 +1341,9 @@ static const struct {
   {"settings", scenario_settings}, {"settings_all", scenario_settings_all}, {"help", scenario_help},
   {"start", scenario_start}, {"messages", scenario_messages}, {"messages_start", scenario_messages_start},
   {"messages_other", scenario_messages_other}, {"messages_pairing", scenario_messages_pairing}, {"messages_keyboard", scenario_messages_keyboard}, {"first_launch", scenario_first_launch},
+  {"ps5_games", scenario_ps5_games}, {"ps5", scenario_ps5}, {"ps5_sessions", scenario_ps5_sessions},
+  {"ps5_settings", scenario_ps5_settings}, {"ps5_settings_all", scenario_ps5_settings_all}, {"ps5_screens", scenario_ps5_screens}, {"ps5_messages", scenario_ps5_messages},
+  {"ps5_add", scenario_ps5_add}, {"ps5_sign_in", scenario_ps5_sign_in}, {"ps5_overlay", scenario_ps5_overlay},
   {"add_pc", scenario_add_pc_screens}, {"quickmenu", scenario_quickmenu}, {"net_warning", scenario_net_warning},
   {"sky", scenario_sky}, {"tour", scenario_tour}, {"tour_next", scenario_tour_next},
 };
@@ -1080,7 +1356,7 @@ int main(int argc, char **argv) {
   preview_set_output(argv[3]);
 
   static char *no_args[] = {"preview", NULL};
-  config_path = "/nonexistent/vitamoon.conf";
+  config_path = "/nonexistent/vitastream.conf";
   config_parse(1, no_args, &config);
   /* the pairing keys of the fake PCs (libgamestream makes them the first time) */
   snprintf(config.key_dir, sizeof(config.key_dir), "%s", PREVIEW_KEY_DIR);
@@ -1098,6 +1374,9 @@ int main(int argc, char **argv) {
   const char *theme = getenv("PREVIEW_THEME");
   if (theme)
     config.theme = atoi(theme);
+  const char *color = getenv("PREVIEW_COLOR");   /* of the themes Light thread and Waves */
+  if (color)
+    config.theme_color = atoi(color);
 
   const char *text = getenv("PREVIEW_TEXT");   /* "normal": the small text as it was before 2.0's Large */
   config.large_text = !text || strcmp(text, "normal") != 0;

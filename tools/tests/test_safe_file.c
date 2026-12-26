@@ -192,7 +192,7 @@ static void test_devices(void) {
 
 int main(void) {
   TEST_BEGIN("files that must not be lost, and the PCs");
-  char template[] = "/tmp/vitamoon-safe-XXXXXX";
+  char template[] = "/tmp/vitastream-safe-XXXXXX";
   if (!mkdtemp(template))
     return 1;
   snprintf(dir, sizeof(dir), "%s", template);

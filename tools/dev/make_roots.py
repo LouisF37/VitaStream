@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes assets/roots.pem: the certificate authorities that the sites of GitHub
 are signed by (github.com, api.github.com and *.githubusercontent.com), today or
-in the past years. VitaMoon asks GitHub for its new versions and downloads them;
+in the past years. VitaStream asks GitHub for its new versions and downloads them;
 the Vita's own list dates from its last firmware and may not know them.
 
   python3 tools/dev/make_roots.py [/etc/ssl/certs/ca-certificates.crt]

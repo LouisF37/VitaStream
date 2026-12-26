@@ -217,8 +217,79 @@ void vita2d_draw_fill_circle(float x, float y, float radius, unsigned int color)
   cairo_fill(cr);
 }
 
+/* A triangle whose corners have their own colours, as the GPU fills it: four samples a
+ * pixel, the colour of its middle. cairo has no such gradient. */
+static float edge(const vita2d_color_vertex *a, const vita2d_color_vertex *b, float x, float y) {
+  return (b->x - a->x) * (y - a->y) - (b->y - a->y) * (x - a->x);
+}
+static bool edge_owns(const vita2d_color_vertex *a, const vita2d_color_vertex *b) {   /* two triangles share it: one of them */
+  return b->y < a->y || (b->y == a->y && b->x > a->x);
+}
+
+static void shaded_triangle(unsigned char *data, int stride, const vita2d_color_vertex *a, const vita2d_color_vertex *b,
+                            const vita2d_color_vertex *c) {
+  float area = edge(a, b, c->x, c->y);
+  if (area == 0)
+    return;
+  if (area < 0) {
+    const vita2d_color_vertex *t = b; b = c; c = t;
+    area = -area;
+  }
+  int x0 = (int)floorf(fminf(a->x, fminf(b->x, c->x))), x1 = (int)ceilf(fmaxf(a->x, fmaxf(b->x, c->x)));
+  int y0 = (int)floorf(fminf(a->y, fminf(b->y, c->y))), y1 = (int)ceilf(fmaxf(a->y, fmaxf(b->y, c->y)));
+  x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0; x1 = x1 > W ? W : x1; y1 = y1 > H ? H : y1;
+  static const float at[4][2] = {{0.375f, 0.125f}, {0.875f, 0.375f}, {0.125f, 0.625f}, {0.625f, 0.875f}};
+  const bool own[3] = {edge_owns(b, c), edge_owns(c, a), edge_owns(a, b)};
+  for (int y = y0; y < y1; y++) {
+    for (int x = x0; x < x1; x++) {
+      int in = 0;
+      for (int k = 0; k < 4; k++) {
+        float px = x + at[k][0], py = y + at[k][1];
+        float e0 = edge(b, c, px, py), e1 = edge(c, a, px, py), e2 = edge(a, b, px, py);
+        in += (e0 > 0 || (e0 == 0 && own[0])) && (e1 > 0 || (e1 == 0 && own[1])) && (e2 > 0 || (e2 == 0 && own[2]));
+      }
+      if (!in)
+        continue;
+      float wa = edge(b, c, x + 0.5f, y + 0.5f) / area, wb = edge(c, a, x + 0.5f, y + 0.5f) / area, wc = 1 - wa - wb;
+      float ch[4];
+      for (int k = 0; k < 4; k++) {
+        ch[k] = wa * ((a->color >> (8 * k)) & 255) + wb * ((b->color >> (8 * k)) & 255) + wc * ((c->color >> (8 * k)) & 255);
+        ch[k] = ch[k] < 0 ? 0 : ch[k] > 255 ? 255 : ch[k];
+      }
+      float alpha = ch[3] / 255.0f * in / 4.0f;
+      unsigned char *p = data + (size_t)y * stride + x * 4;   /* B, G, R, A */
+      for (int k = 0; k < 3; k++)
+        p[k] = (unsigned char)(ch[2 - k] * alpha + p[k] * (1 - alpha) + 0.5f);
+      p[3] = 255;
+    }
+  }
+}
+
+static bool shaded_triangles(SceGxmPrimitiveType mode, const vita2d_color_vertex *v, size_t count) {
+  bool strip = mode == SCE_GXM_PRIMITIVE_TRIANGLE_STRIP;
+  if (!strip && mode != SCE_GXM_PRIMITIVE_TRIANGLES)
+    return false;
+  bool one_color = strip;
+  for (size_t i = 1; i < count && one_color; i++)
+    one_color = v[i].color == v[0].color;
+  if (one_color)
+    return false;
+  if (!painted)
+    return true;
+  cairo_surface_t *target = cairo_get_target(cr);
+  cairo_surface_flush(target);
+  unsigned char *data = cairo_image_surface_get_data(target);
+  int stride = cairo_image_surface_get_stride(target);
+  for (size_t i = 0; i + 2 < count; i += strip ? 1 : 3)
+    shaded_triangle(data, stride, &v[i], &v[i + 1], &v[i + 2]);
+  cairo_surface_mark_dirty(target);
+  return true;
+}
+
 void vita2d_draw_array(SceGxmPrimitiveType mode, const vita2d_color_vertex *v, size_t count) {
   if (count < 2)
+    return;
+  if (count > 4 && shaded_triangles(mode, v, count))
     return;
   if (mode == SCE_GXM_PRIMITIVE_LINES) {
     cairo_set_line_width(cr, 1.0);

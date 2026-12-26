@@ -7,7 +7,7 @@ title font has (src/gui/title_font_cover.h).
 - assets/Inter-Regular.otf and assets/Inter-Light.otf: the interface text.
 - assets/Poppins-Regular.ttf: titles (the logo's typeface, in its Bold).
 
-All three are cut down to the characters VitaMoon can meet: Latin for
+All three are cut down to the characters VitaStream can meet: Latin for
 Western, Central and Eastern European languages and Vietnamese, Greek,
 Cyrillic, punctuation, currency signs, arrows (what Roboto, the previous
 interface font, had for these scripts). Inter has all of them;

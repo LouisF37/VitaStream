@@ -1,5 +1,5 @@
 /*
- * Updating VitaMoon from itself: src/update.c and src/vpk.c as they are, with a
+ * Updating VitaStream from itself: src/update.c and src/vpk.c as they are, with a
  * folder of this computer in the place of the Vita's card and a server that
  * plays GitHub, well and badly.
  */
@@ -124,7 +124,7 @@ static void *serve(void *arg) {
 
 /* ---------------- helpers ---------------- */
 
-static char root[] = "/tmp/vitamoon-update-XXXXXX";
+static char root[] = "/tmp/vitastream-update-XXXXXX";
 
 static void in_app(char *out, size_t n, const char *name) { snprintf(out, n, "%s/%s", test_app, name); }
 
@@ -184,10 +184,10 @@ static void sum_of(const char *data, size_t n, char out[65]) {
 static int say_version(char *out, size_t n, const char *tag, const char *sum) {
   return snprintf(out, n,
       "{\"url\":\"x\",\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":true,\"published_at\":\"2026-12-26T10:00:00Z\",\"assets\":["
-      "{\"name\":\"vitamoon-%s.elf.xz\",\"size\":9999999,\"digest\":null,\"browser_download_url\":\"http://127.0.0.1:%d/files/a.xz\"},"
-      "{\"name\":\"vitamoon-%s.vpk\",\"uploader\":{\"login\":\"b[o]t\"},\"size\":%zu,\"digest\":\"sha256:%s\","
+      "{\"name\":\"vitastream-%s.elf.xz\",\"size\":9999999,\"digest\":null,\"browser_download_url\":\"http://127.0.0.1:%d/files/a.xz\"},"
+      "{\"name\":\"vitastream-%s.vpk\",\"uploader\":{\"login\":\"b[o]t\"},\"size\":%zu,\"digest\":\"sha256:%s\","
       "\"browser_download_url\":\"http://127.0.0.1:%d/files/%s.vpk\"}],"
-      "\"body\":\"Intro\\r\\n\\r\\n**What it brought.** The `short` story.\\r\\n\\r\\nMore\\r\\n<!-- vitamoon:fr L'histoire \\u00e9crite. -->\"}",
+      "\"body\":\"Intro\\r\\n\\r\\n**What it brought.** The `short` story.\\r\\n\\r\\nMore\\r\\n<!-- vitastream:fr L'histoire \\u00e9crite. -->\"}",
       tag, tag, port, tag, file_size, sum, port, tag);
 }
 
@@ -283,21 +283,21 @@ static void test_ask(void) {
 static void test_download(void) {
   offer("v2.1.0");
   update_download();
-  THAT(wait_end() == UPDATE_READY && update_progress() == 1.0f && in_data("update/VitaMoon-2.1.0.vpk"));
+  THAT(wait_end() == UPDATE_READY && update_progress() == 1.0f && in_data("update/VitaStream-2.1.0.vpk"));
   file_way = CUT;
   update_download();
-  THAT(wait_end() == UPDATE_FAILED && update_why() == UPDATE_CUT && !in_data("update/VitaMoon-2.1.0.vpk") &&
-       !in_data("update/VitaMoon-2.1.0.vpk.part"));
+  THAT(wait_end() == UPDATE_FAILED && update_why() == UPDATE_CUT && !in_data("update/VitaStream-2.1.0.vpk") &&
+       !in_data("update/VitaStream-2.1.0.vpk.part"));
   file_way = HANG;   /* stopped by the user */
   update_download();
   usleep(100 * 1000);
   THAT(update_get_state() == UPDATE_DOWNLOADING && update_progress() > 0.4f && update_progress() < 0.6f);
   update_stop();
-  THAT(update_get_state() == UPDATE_IDLE && !in_data("update/VitaMoon-2.1.0.vpk.part"));
+  THAT(update_get_state() == UPDATE_IDLE && !in_data("update/VitaStream-2.1.0.vpk.part"));
   file_way = GIVE;
   file_data[file_size / 2] ^= 1;   /* one bit */
   update_download();
-  THAT(wait_end() == UPDATE_FAILED && update_why() == UPDATE_DAMAGED && !in_data("update/VitaMoon-2.1.0.vpk"));
+  THAT(wait_end() == UPDATE_FAILED && update_why() == UPDATE_DAMAGED && !in_data("update/VitaStream-2.1.0.vpk"));
   file_data[file_size / 2] ^= 1;
   file_size += 5;                  /* longer than it was said */
   file_data = realloc(file_data, file_size);
@@ -333,7 +333,7 @@ static void test_install(void) {
   update_install();
   THAT(wait_end() == UPDATE_INSTALLED && update_progress() == 1.0f);
   THAT(app_is("fresh") && holds("assets/deep/er/new.txt", "fresh") && holds("sce_sys/param.sfo", "\0PSF"));
-  THAT(in_data("update/VitaMoon-2.1.0.vpk"));   /* until the new one has started */
+  THAT(in_data("update/VitaStream-2.1.0.vpk"));   /* until the new one has started */
   THAT(!update_restart() && restarts == 1);
   /* started, but still this version: said, put away */
   THAT(!update_settle() && !in_data("update"));
@@ -361,7 +361,7 @@ static void test_interrupted(void) {
   for (int done = 0; done <= 5; done++) {
     ready("later", "");
     char vpk_path[400], next[400], now[400];
-    snprintf(vpk_path, sizeof(vpk_path), "%s/data/update/VitaMoon-2.1.0.vpk", root);
+    snprintf(vpk_path, sizeof(vpk_path), "%s/data/update/VitaStream-2.1.0.vpk", root);
     static vpk v;
     bool ok = vpk_open(&v, vpk_path);
     for (int i = 0, n = 0; ok && i < v.count; i++) {

@@ -87,7 +87,7 @@ static void test_clean(void) {
   const char *const same[] = {
     "19:20:29.779 I stream launching app 541164504: 960x544 at 60 fps, 8000 kbps (auto)",
     "date: 2026-12-25 19:20:29", "firmware 3.74, build main-328d425, VitaMoon v2.0.0-rc.1", "12.5 / 13.25 / 14.0 ms, 1.2.3.4.5",
-    "PC sound, the PC started the app", "library (VitaIPTV's layout) -> 0x00000000", "ux0:data/vitamoon//stats/session-20261225-192040.txt",
+    "PC sound, the PC started the app", "library (VitaIPTV's layout) -> 0x00000000", "ux0:data/vitastream//stats/session-20261225-192040.txt",
     "a:b:c 1::2x", "", "0;1;2.5;-3;::"};
   for (int i = 0; i < (int)(sizeof(same) / sizeof(same[0])); i++)
     THAT(cleans(same[i], same[i]));
@@ -206,7 +206,7 @@ static bool wait_for(report_state state) {
 }
 
 static void test_page(void) {
-  char root[] = "/tmp/vitamoon-report-XXXXXX", stats[64];
+  char root[] = "/tmp/vitastream-report-XXXXXX", stats[64];
   THAT(mkdtemp(root) != NULL);
   snprintf(config.key_dir, sizeof(config.key_dir), "%s/", root);
   snprintf(stats, sizeof(stats), "%s/stats", root);
@@ -229,7 +229,7 @@ static void test_page(void) {
   size_t n;
   char *a = ask("GET", "", &n, false);
   THAT(!strncmp(a, "HTTP/1.1 200 OK\r\n", 17) && strstr(a, "Content-Type: text/html") && strstr(a, "Celeste &lt;3") &&
-       strstr(a, "</html>") && strstr(a, "/VitaMoon-20261225-1946.txt\" download"));
+       strstr(a, "</html>") && strstr(a, "/VitaStream-20261225-1946.txt\" download"));
   THAT(strstr(a, "session-20261225-194610.csv") && strstr(a, "session-20261225-200501.txt") && !strstr(a, "210000") && !strstr(a, "last_12"));
   char *body = strstr(a, "\r\n\r\n") + 4;
   THAT(strstr(a, "Content-Length: ") && strtoul(strstr(a, "Content-Length: ") + 16, NULL, 10) == strlen(body));
@@ -240,11 +240,11 @@ static void test_page(void) {
   int idle[6];
   for (int i = 0; i < 6; i++)
     idle[i] = dial();
-  a = ask("GET", "/VitaMoon-20261225-1946.txt", &n, true);
+  a = ask("GET", "/VitaStream-20261225-1946.txt", &n, true);
   body = strstr(a, "\r\n\r\n") + 4;
   size_t length = strtoul(strstr(a, "Content-Length: ") + 16, NULL, 10);
   THAT(length > 1000000 && length == n - (size_t)(body - a) && length == report_size());
-  THAT(strstr(a, "Content-Disposition: attachment; filename=\"VitaMoon-20261225-1946.txt\""));
+  THAT(strstr(a, "Content-Disposition: attachment; filename=\"VitaStream-20261225-1946.txt\""));
   THAT(strstr(body, "===== session-20261225-194610.txt =====\n") && strstr(body, "second stream, [address 1]\n") &&
        strstr(body, "\n1000;60;59;8000\n"));
   THAT(!strstr(body, "192.0.2.44") && !strstr(body, "203.0.113.9") && !strstr(body, "SALON") && !strstr(body, "5E:00") &&
@@ -260,7 +260,7 @@ static void test_page(void) {
   a = ask("HEAD", "/session-20261225-194610.csv", &n, false);
   THAT(strstr(a, "Content-Length: 960000\r\n") && n < 400);
   free(a);
-  a = ask("GET", "/../vitamoon.conf", &n, false);
+  a = ask("GET", "/../vitastream.conf", &n, false);
   THAT(!strncmp(a, "HTTP/1.1 404", 12));
   free(a);
   a = ask("GET", "/session-20261225-210000.txt", &n, false);
@@ -269,14 +269,14 @@ static void test_page(void) {
   char right[16];
   strcpy(right, token);
   strcpy(token, "aaaaaa");
-  a = ask("GET", "/VitaMoon-20261225-1946.txt", &n, false);
+  a = ask("GET", "/VitaStream-20261225-1946.txt", &n, false);
   THAT(!strncmp(a, "HTTP/1.1 404", 12));
   free(a);
   strcpy(token, right);
   /* closed in the middle of a file that is being sent */
   int busy = dial();
   char request[100];
-  snprintf(request, sizeof(request), "GET /%s/VitaMoon-20261225-1946.txt HTTP/1.1\r\n\r\n", token);
+  snprintf(request, sizeof(request), "GET /%s/VitaStream-20261225-1946.txt HTTP/1.1\r\n\r\n", token);
   send(busy, request, strlen(request), 0);
   usleep(50000);
   report_stop();

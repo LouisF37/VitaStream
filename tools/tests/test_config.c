@@ -21,7 +21,7 @@ void log_write(log_level level, const char *tag, const char *fmt, ...) {
 int sceKernelGetModelForCDialog(void) { return 0; }
 void LiInitializeStreamConfiguration(PSTREAM_CONFIGURATION c) { memset(c, 0, sizeof(*c)); }
 
-static const char *k_file = "/tmp/vitamoon-test.conf";
+static const char *k_file = "/tmp/vitastream-test.conf";
 
 static void write_text(const char *text) {
   FILE *f = fopen(k_file, "w");
@@ -90,7 +90,7 @@ static CONFIGURATION sample(void) {
   c.special_keys.se = 0x7;
   c.special_keys.offset = 5;
   c.special_keys.size = 160;
-  snprintf(c.key_dir, sizeof(c.key_dir), "ux0:data/vitamoon/");
+  snprintf(c.key_dir, sizeof(c.key_dir), "ux0:data/vitastream/");
   return c;
 }
 
@@ -261,10 +261,10 @@ int main(void) {
   CHECK(config_stream_bitrate(&c) == 12000, "Away connection: the stream uses the Away bitrate");
 
   /* A settings file that cannot be written is logged, and the app goes on. */
-  config_save("/nonexistent-folder/vitamoon.conf", &a);
+  config_save("/nonexistent-folder/vitastream.conf", &a);
   CHECK(errors_logged == 1, "settings file that cannot be written: logged, app keeps running");
 
-  /* The look VitaMoon starts with (1.1.0-beta.3): Eclipse, the stars turning
+  /* The look VitaStream starts with (1.1.0-beta.3): Eclipse, the stars turning
    * around the moon (Medium: one turn in 8 min, see test_library). */
   static CONFIGURATION d;
   memset(&d, 0, sizeof(d));
